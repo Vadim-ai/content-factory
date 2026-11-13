@@ -1,0 +1,30 @@
+{
+  "content": [
+    {"type": "polaroid", "style": {"padding": false, "alignment": "left", "isVertical": true, "backgroundColor": "#ffffff"},
+     "blocks": [{"header": {"data": "{Модель} {Комплектация}", "style": {"size": "h2", "color": "#000000"}},
+                 "text": {"data": "{Главное УТП одной фразой}", "style": {"size": "b1", "color": "#000000"}},
+                 "image": {"src": "{S3: 01B_обложка, кроп 800×500}"}}]},
+    {"type": "text", "style": {"backgroundColor": "#ffffff"},
+     "blocks": [{"header": {"data": "{Модель}", "style": {"size": "h2", "color": "#000000"}},
+                 "text": {"data": "{Лид, 2 предложения}", "style": {"size": "b1", "color": "#000000"}}}]},
+    {"type": "gallery", "style": {"isVertical": true, "backgroundColor": "#ffffff"},
+     "blocks": [
+       {"header": {"data": "{УТП 1}", "style": {"size": "h2", "color": "#000000"}}, "text": {"data": "{2–3 предложения}", "style": {"size": "b1", "color": "#000000"}}, "image": {"src": "{S3: слайд 02}"}},
+       {"header": {"data": "{УТП 2}", "style": {"size": "h2", "color": "#000000"}}, "text": {"data": "{2–3 предложения}", "style": {"size": "b1", "color": "#000000"}}, "image": {"src": "{S3: слайд 03}"}},
+       {"header": {"data": "{УТП 3}", "style": {"size": "h2", "color": "#000000"}}, "text": {"data": "{2–3 предложения}", "style": {"size": "b1", "color": "#000000"}}, "image": {"src": "{S3: слайд 04}"}}]},
+    {"type": "list", "style": {"isOrdered": false, "backgroundColor": "#ffffff"},
+     "blocks": [{"header": {"data": "Оснащение {Комплектация}", "style": {"size": "h1", "color": "#000000"}},
+                 "bullets": [{"data": "{пункт}", "style": {"size": "b1", "color": "#000000"}}]}]},
+    {"type": "list", "style": {"isOrdered": false, "backgroundColor": "#ffffff"},
+     "blocks": [{"header": {"data": "Сколько стоит владение", "style": {"size": "h1", "color": "#000000"}},
+                 "bullets": [{"data": "{строка из 03 Стоимость владения}", "style": {"size": "b1", "color": "#000000"}}]}]},
+    {"type": "trustFactor", "style": {"backgroundColor": "#ffffff"},
+     "blocks": [
+       {"header": {"data": "Официальный дилер {Бренд}", "style": {"size": "h2", "color": "#000000"}}, "text": {"data": "{подтверждено дилером}", "style": {"size": "b1", "color": "#000000"}}, "image": {"src": "{S3: иконка}"}},
+       {"header": {"data": "Гарантия производителя", "style": {"size": "h2", "color": "#000000"}}, "text": {"data": "{срок с сайта бренда}", "style": {"size": "b1", "color": "#000000"}}, "image": {"src": "{S3: иконка}"}},
+       {"header": {"data": "Доставка по России", "style": {"size": "h2", "color": "#000000"}}, "text": {"data": "{условия дилера}", "style": {"size": "b1", "color": "#000000"}}, "image": {"src": "{S3: иконка}"}}]},
+    {"type": "text", "style": {"backgroundColor": "#ffffff"},
+     "blocks": [{"header": {"data": "Остались вопросы?", "style": {"size": "h2", "color": "#000000"}},
+                 "text": {"data": "Напишите нам в чат — подберём комплектацию и цвет.", "style": {"size": "b1", "color": "#000000"}}}]}
+  ]
+}

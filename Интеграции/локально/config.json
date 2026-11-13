@@ -1,0 +1,8 @@
+{
+ "claude": "/Users/vadimsuslov/.local/bin/claude",
+ "model_orchestrator": "sonnet",
+ "model_revise": "opus",
+ "max_turns": 200,
+ "timeout_min": 120,
+ "python": "/usr/local/bin/python3"
+}

@@ -1,0 +1,26 @@
+{
+  "content": [
+    {"widgetName": "raShowcase", "type": "billboard",
+     "blocks": [{"img": {"src": "{S3: 01B_обложка}", "srcMobile": "{S3: 01B_обложка}", "alt": "{Модель} {Комплектация}", "position": "width_full", "positionMobile": "width_full"},
+                 "title": {"content": ["{Модель} {Комплектация}"], "size": "size5", "align": "left", "color": "color1"},
+                 "text": {"content": ["{Главное УТП}"], "size": "size2", "align": "left", "color": "color1"}}]},
+    {"widgetName": "raTextBlock",
+     "title": {"content": ["{Модель}"], "size": "size4", "align": "left", "color": "color1"},
+     "text": {"content": ["{Лид, 2 предложения}"], "size": "size2", "align": "left", "color": "color1"}},
+    {"widgetName": "raShowcase", "type": "chess",
+     "blocks": [
+       {"img": {"src": "{S3: слайд 02}", "srcMobile": "{S3: слайд 02}", "alt": "{УТП 1}", "position": "to_the_edge", "positionMobile": "to_the_edge"}, "title": {"content": ["{УТП 1}"], "size": "size4", "align": "left", "color": "color1"}, "text": {"content": ["{2–3 предложения}"], "size": "size2", "align": "left", "color": "color1"}},
+       {"img": {"src": "{S3: слайд 03}", "srcMobile": "{S3: слайд 03}", "alt": "{УТП 2}", "position": "to_the_edge", "positionMobile": "to_the_edge"}, "title": {"content": ["{УТП 2}"], "size": "size4", "align": "left", "color": "color1"}, "text": {"content": ["{2–3 предложения}"], "size": "size2", "align": "left", "color": "color1"}},
+       {"img": {"src": "{S3: слайд 04}", "srcMobile": "{S3: слайд 04}", "alt": "{УТП 3}", "position": "to_the_edge", "positionMobile": "to_the_edge"}, "title": {"content": ["{УТП 3}"], "size": "size4", "align": "left", "color": "color1"}, "text": {"content": ["{2–3 предложения}"], "size": "size2", "align": "left", "color": "color1"}}]},
+    {"widgetName": "raTextBlock",
+     "title": {"content": ["Сколько стоит владение"], "size": "size4", "align": "left", "color": "color1"},
+     "text": {"content": ["{строка 1}", "{строка 2}", "{строка 3}"], "size": "size2", "align": "left", "color": "color1"}},
+    {"widgetName": "raTextBlock",
+     "title": {"content": ["Почему покупать у нас"], "size": "size4", "align": "left", "color": "color1"},
+     "text": {"content": ["{подтверждено дилером}"], "size": "size2", "align": "left", "color": "color1"}},
+    {"widgetName": "raTextBlock",
+     "title": {"content": ["Как купить"], "size": "size4", "align": "left", "color": "color1"},
+     "text": {"content": ["Оформите заказ или напишите нам в чат — подберём комплектацию и цвет."], "size": "size2", "align": "left", "color": "color1"}}
+  ],
+  "version": 0.3
+}
