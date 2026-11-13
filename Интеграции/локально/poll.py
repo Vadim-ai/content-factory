@@ -53,7 +53,7 @@ def kaiten():
 
 def decide(ks, orders, st, force):
     q = daily_limit.status(); act = {i: o for i, o in orders.items() if o.get("status") not in ("done",)}
-    alive = lambda o: bool(o.get("lock")) and mins_since(o["lock"].get("heartbeat", "")) < 60
+    alive = lambda o: bool(o.get("lock")) and mins_since(o["lock"].get("heartbeat") or o["lock"].get("at") or "") < 60
     by_k = {o.get("kaiten_id"): o for o in orders.values()}
     rev = [i for i, o in act.items() if o.get("status") == "revision" and not alive(o)]
     rework_new = [x["kaiten_id"] for x in ks.get("rework", []) if (by_k.get(x["kaiten_id"]) or {}).get("status") != "revision"]
