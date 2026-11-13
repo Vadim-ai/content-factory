@@ -1,0 +1,49 @@
+{
+ "dealer": "Автопрестиж КМВ",
+ "aliases": [
+  "Автопрестиж КМВ"
+ ],
+ "orders": [
+  "Автопрестиж-КМВ_OMODA&JAECOO_09.11.2026"
+ ],
+ "brands": [
+  "OMODA",
+  "JAECOO"
+ ],
+ "logos": [],
+ "style_files": [
+  "Автопрестиж-КМВ_OMODA&JAECOO_09.11.2026/00 От дилера/OMODA_Corporate style_june.pdf",
+  "Автопрестиж-КМВ_OMODA&JAECOO_09.11.2026/00 От дилера/Руководство по запуску бренда для дилеров JELAND.pdf",
+  "Автопрестиж-КМВ_OMODA&JAECOO_09.11.2026/00 От дилера/Руководство по корпоративному стилю JAECOO_10_2023.pdf"
+ ],
+ "theme": "тёмная",
+ "reworks": [
+  {
+   "date": "2026-11-10",
+   "order": "Автопрестиж-КМВ_OMODA&JAECOO_09.11.2026",
+   "manager": "В. Гордеев",
+   "reasons": [
+    "cover",
+    "texts",
+    "dealer_photos"
+   ],
+   "note": "атмосферные 01, не фото фотобанка, 05/06 дублируют"
+  },
+  {
+   "date": "2026-11-13",
+   "order": "Автопрестиж-КМВ_OMODA&JAECOO_09.11.2026",
+   "manager": "В. Гордеев",
+   "reasons": [
+    "excel_rows",
+    "color",
+    "cover",
+    "structure",
+    "dealer_photos",
+    "style"
+   ],
+   "note": "только тёмный, без живых фото, построчная сверка с Excel, цвета, одна сторона, единая структура"
+  }
+ ],
+ "notes": [],
+ "updated": "2026-11-13"
+}

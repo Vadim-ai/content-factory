@@ -1,0 +1,41 @@
+{
+ "dealer": "EXPOCAR",
+ "aliases": [
+  "EXPOCAR"
+ ],
+ "orders": [
+  "EXPOCAR_CHANGAN, DEEPAL_06.11.2026",
+  "EXPOCAR_TENET_29.10.2026"
+ ],
+ "brands": [
+  "CHANGAN",
+  "DEEPAL",
+  "TENET"
+ ],
+ "logos": [],
+ "style_files": [],
+ "theme": null,
+ "reworks": [
+  {
+   "date": "2026-11-06",
+   "order": "EXPOCAR_CHANGAN, DEEPAL_06.11.2026",
+   "manager": "В. Гордеев",
+   "reasons": [
+    "cover"
+   ],
+   "note": "все Deepal в одну сторону и под углом"
+  },
+  {
+   "date": "2026-11-06",
+   "order": "EXPOCAR_TENET_29.10.2026",
+   "manager": "В. Гордеев",
+   "reasons": [
+    "coverage",
+    "excel"
+   ],
+   "note": "49 строк без пары, удалить старые заглавные"
+  }
+ ],
+ "notes": [],
+ "updated": "2026-11-13"
+}

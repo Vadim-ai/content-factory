@@ -1,0 +1,16 @@
+{
+ "dealer": "DeliveryCar",
+ "aliases": [
+  "DeliveryCar"
+ ],
+ "orders": [
+  "DeliveryCar_BAIC_22.10.2026"
+ ],
+ "brands": [],
+ "logos": [],
+ "style_files": [],
+ "theme": null,
+ "reworks": [],
+ "notes": [],
+ "updated": "2026-11-13"
+}

@@ -1,0 +1,34 @@
+{
+ "dealer": "Автопрестиж Пермь",
+ "aliases": [
+  "Автопрестиж Пермь"
+ ],
+ "orders": [
+  "Автопрестиж-Пермь_OMODA&JAECOO&JELAND_10.11.2026"
+ ],
+ "brands": [
+  "OMODA",
+  "JAECOO",
+  "JELAND"
+ ],
+ "logos": [],
+ "style_files": [],
+ "theme": null,
+ "reworks": [
+  {
+   "date": "2026-11-13",
+   "order": "Автопрестиж-Пермь_OMODA&JAECOO&JELAND_10.11.2026",
+   "manager": "В. Гордеев",
+   "reasons": [
+    "excel_rows",
+    "color",
+    "cover",
+    "structure",
+    "dealer_photos"
+   ],
+   "note": "построчная сверка с Excel, цвета, одна сторона, единая структура"
+  }
+ ],
+ "notes": [],
+ "updated": "2026-11-13"
+}

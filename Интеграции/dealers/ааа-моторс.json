@@ -1,0 +1,30 @@
+{
+ "dealer": "ААА Моторс",
+ "aliases": [
+  "ААА Моторс"
+ ],
+ "orders": [
+  "ААА-Моторс-Omoda-Jaecoo-Jaland_КАРТОЧКИ_05.11.2026"
+ ],
+ "brands": [
+  "КАРТОЧКИ"
+ ],
+ "logos": [],
+ "style_files": [],
+ "theme": null,
+ "reworks": [
+  {
+   "date": "2026-11-09",
+   "order": "ААА-Моторс-Omoda-Jaecoo-Jaland_КАРТОЧКИ_05.11.2026",
+   "manager": "Е. Салахов",
+   "reasons": [
+    "coverage",
+    "cover",
+    "photo_meaning"
+   ],
+   "note": "все цвета, фон интереснее, фото по смыслу"
+  }
+ ],
+ "notes": [],
+ "updated": "2026-11-13"
+}
