@@ -122,18 +122,20 @@ class Sheet:
 
 # ---------- паспорта позиций ----------
 def load_positions(xlsx, explicit=None):
-    p = Path(explicit) if explicit else None
-    if not p:
-        for d in [xlsx.parent, *xlsx.parents][:4]:
-            c = list(d.glob("01 Паспорт*/positions.json"))
-            if c:
-                p = c[0]
+    files = [Path(explicit)] if explicit else []
+    if not files:
+        for dd in [xlsx.parent, *xlsx.parents][:4]:
+            files = sorted(f for f in dd.glob("01 Паспорт*/positions*.json") if not re.search(r"\.(v\d+|bak)", f.name))
+            if files:
                 break
-    if not p or not p.exists():
-        return []
-    d = json.load(open(p, encoding="utf-8"))
-    if isinstance(d, dict):
-        d = d.get("positions") or [x for v in d.values() if isinstance(v, list) for x in v]
+    d = []
+    for p in files:
+        if not p.exists():
+            continue
+        x = json.load(open(p, encoding="utf-8"))
+        if isinstance(x, dict):
+            x = x.get("positions") or [y for v in x.values() if isinstance(v, list) for y in v]
+        d += [y for y in x if isinstance(y, dict)]
     out = []
     for x in d:
         if not isinstance(x, dict):

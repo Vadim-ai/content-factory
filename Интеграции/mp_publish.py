@@ -168,7 +168,7 @@ def main():
     x = Path(a.xlsx) if a.xlsx else find_xlsx(od, a.mp)
     blockers = []
     if a.live and not (HERE / "state" / "publish_enabled").exists():
-        blockers.append("запись в кабинеты ещё не включена CPO (нет Интеграции/state/publish_enabled) — выполнен только dry-run-режим")
+        rep.append("- ВНИМАНИЕ: запись в кабинеты ещё не включена CPO (нет Интеграции/state/publish_enabled) — выполнен dry-run")
         a.live = False
     if not cab:
         blockers.append("нет ID кабинета Ozon в задаче (поле кабинетов) — спросить инициатора")
