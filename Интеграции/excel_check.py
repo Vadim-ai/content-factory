@@ -353,7 +353,7 @@ def check(sh, positions, source=None):
             c = sum(1 for i in sh.rows if sh.get(i, j) not in (None, ""))
             if c < n:
                 msg = f"«{col}» заполнено {c}/{n} (опции комплектации влияют на рейтинг карточки)"
-                (errs.append("E4 " + msg) if col in OZON_CORE else warns.append(msg + " — проверьте, есть ли такое оснащение"))
+                (errs.append("E4 " + msg) if col in OZON_CORE and not col.startswith("Климат") else warns.append(msg + " — проверьте, есть ли такое оснащение"))
         for j, allowed in sh.valid.items():
             bad = []
             for i in sh.rows:
@@ -389,7 +389,7 @@ def check(sh, positions, source=None):
                 by_photo.setdefault(url, set()).add(norm(cname))
                 low = re.sub(r"[^a-z]", "", url.lower())
                 me = translit(cname)
-                others = [t for t in all_tr if t and t != me and len(t) > 3 and t in low and t not in me
+                others = [t for t in all_tr if t and t != me and len(t) > 3 and t in low and t not in me and not me.startswith(t[:5])  # папка «CHernyy» ≈ «Черная жемчужина» дилера
                           and difflib.SequenceMatcher(None, t, me).ratio() < 0.8]  # «огненно-красный» ≈ «огненный красный» — не ошибка
                 if me and me not in low and others:
                     errs.append(f"E6 {A(i)}: цвет строки «{cname}», а в ссылке главного фото — другой цвет")
