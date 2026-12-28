@@ -1,0 +1,43 @@
+{
+  "tenant_id": "e_car",
+  "company": "E.Car",
+  "domain": "automotive",
+  "marketplaces": [
+    "ozon",
+    "wb"
+  ],
+  "design_module": {
+    "style_preset": "NFS Futuristic + Синтегро 212",
+    "primary_engine": "nano_banana",
+    "fallback_engine": "gpt_image_subscription",
+    "format": "1086x1448"
+  },
+  "kaiten": {
+    "board_id": 1964176,
+    "columns": [
+      "Очередь",
+      "В работе",
+      "Согласование цен",
+      "На согласовании",
+      "Доработка",
+      "Согласовано",
+      "Отправить на маркетплейсы",
+      "Готово"
+    ],
+    "custom_fields": [
+      "Фид / сайт дилера"
+    ]
+  },
+  "storage": {
+    "s3_bucket": "ecar-content"
+  },
+  "orchestrator": {
+    "run_mode": "hourly_or_command",
+    "kam_inactive_reminder_hours": 24.0,
+    "importer_cache_ttl_days": 30
+  },
+  "ui": {
+    "host": "0.0.0.0",
+    "port": 8787
+  }
+}
