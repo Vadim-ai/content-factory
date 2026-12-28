@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<yml_catalog date="2026-12-28 11:00">
+  <shop>
+    <name>Автопрестиж Тест (Песочница)</name>
+    <url>https://example-dealer.ru</url>
+    <offers>
+      <offer id="SANDBOX-T4-BLK">
+        <brand>TENET</brand>
+        <model>T4</model>
+        <trim>Active</trim>
+        <modification>1.5T DCT 2WD (147 л.с.)</modification>
+        <year>2026</year>
+        <color>Черный</color>
+        <price>2190000</price>
+        <min_price>2090000</min_price>
+        <quantity>3</quantity>
+      </offer>
+      <offer id="SANDBOX-T4-WHT">
+        <brand>TENET</brand>
+        <model>T4</model>
+        <trim>Prime</trim>
+        <modification>1.5T DCT 4WD (150 л.с.)</modification>
+        <year>2026</year>
+        <color>Белый</color>
+        <price>2450000</price>
+        <min_price>2350000</min_price>
+        <quantity>2</quantity>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

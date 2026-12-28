@@ -9,9 +9,11 @@ except Exception:
 import os, re, sys, json, datetime, urllib.request, urllib.error, urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD_ID, COL_WORK, COL_DONE = 1964176, 6784789, 6784793  # доска «Конвейер контента» (с 23.10.2026; старая 1492459)
+COL_PRICE_APPROVAL = 6990633  # «Согласование цен» (v2, 28.12): согласование цен из таблицы/фида/репрайсера с KAM
 COL_REVIEW, COL_REWORK, COL_APPROVED = 6784790, 6784791, 6784792  # На согласовании, Доработка, Согласовано
 COL_PUBLISH = 6847088  # «Отправить на маркетплейсы» (CPO 13.11): менеджер переносит сюда после проверки Excel → публикация по API
-COLS = {"work": COL_WORK, "review": COL_REVIEW, "rework": COL_REWORK, "approved": COL_APPROVED, "done": COL_DONE, "publish": COL_PUBLISH}
+PROP_FEED_OR_SITE = "id_700518"  # поле карточки «Фид / сайт дилера» (v2, 28.12)
+COLS = {"work": COL_WORK, "price_approval": COL_PRICE_APPROVAL, "review": COL_REVIEW, "rework": COL_REWORK, "approved": COL_APPROVED, "done": COL_DONE, "publish": COL_PUBLISH}
 BOT = "Конвейер E.Car:"  # префикс наших комментариев
 BRANDS = {"ЧАНГАН": "CHANGAN", "ЧЕРИ": "CHERY", "ТЕНЕТ": "TENET", "ОМОДА": "OMODA", "ДЖЕКУ": "JAECOO",
           "ХАВАЛ": "HAVAL", "ДЖИЛИ": "GEELY", "БАИК": "BAIC", "ЭКСИД": "EXEED", "ДЖЕТУР": "JETOUR"}

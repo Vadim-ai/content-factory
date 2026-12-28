@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ruta": {
+      "command": "npx",
+      "args": ["-y", "ruta-dev", "mcp"],
+      "env": {
+        "RUTA_PRIVACY_SHIELD": "1"
+      }
+    }
+  }
+}

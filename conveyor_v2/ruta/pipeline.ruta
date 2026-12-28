@@ -1,0 +1,185 @@
+// E.Car Content Conveyor v2 — Multi-Agent & Controller Architecture
+// Designed for RUTA (https://ruta-dev.space/) — token-efficient agent spec
+// Marketplaces: Ozon Seller API (docs.ozon.ru/api/seller) & WB OAuth 2.0 (seller.wildberries.ru)
+
+service ecar_conveyor_v2 {
+  version: "2.0.0"
+  mode: "hourly_or_command" // every 60m or manual CPO/KAM trigger
+  interface: "local_office_ui + kaiten"
+  token_policy: {
+    use_ruta_mcp: true
+    compress_context: true
+    importer_cache_ttl_days: 30
+    lazy_rule_loading: true
+    code_first_checks: true
+    sample_before_full_render: true
+  }
+
+  // --- DATA CONTRACTS ---
+  model Order {
+    id: string
+    kaiten_id: int
+    dealer: string
+    brand: string
+    marketplaces: list<string> // ["ozon", "wb"]
+    source_type: string        // "excel" | "feed_xml" | "feed_csv" | "kaiten"
+    stage: string              // 0 | 1 | 2 | 2.1 | 3 | 3.1 | 5-6 | 6.1 | 7 | 7.1 | 8 | 9 | 10 | 11
+    status: string             // queued | in_progress | price_approval | waiting_approval | revision | approved | done | blocked
+    revisions: int
+    last_kam_activity: datetime
+  }
+
+  model GateResult {
+    gate_id: string            // "2.1" | "3.1" | "6.1" | "7.1" | "9"
+    passed: bool
+    checks_total: int
+    checks_failed: int
+    errors: list<string>
+    target_rollback_node: string
+  }
+
+  // --- PRODUCTION & CONTROL CHAIN ---
+  // Note: Legacy Node 4 (synthetic A/B test) is REMOVED. Replaced by Kaiten recursion.
+
+  agent node_0_intake {
+    role: "Приём заказа из Kaiten"
+    inputs: ["kaiten_board:1964176", "dealer_profile", "checklist_defaults"]
+    outputs: ["order_folder", "requirements_checklist", "kaiten_ask_if_missing"]
+    next: "node_1_seo_catalog"
+  }
+
+  agent node_1_seo_catalog {
+    role: "SEO, структура позиций из таблицы или фида, проверка кэша импортера"
+    inputs: ["dealer_excel_or_feed", "brand_base", "catalog_xlsx", "ozon_dict"]
+    cache_rule: "if importer_data_cached_and_fresh(brand, model) -> skip_importer_scrape -> go_dealer_site"
+    outputs: ["positions_json", "importer_cache_hit_map", "ozon_match_report"]
+    next: "node_2_data_collector"
+  }
+
+  agent node_2_data_collector {
+    role: "Сборщик данных: сайт импортера (при промахе кэша) -> сайт дилера (УТП и лого)"
+    inputs: ["positions_json", "importer_cache_hit_map", "dealer_site_url"]
+    steps: [
+      "1. If cache miss: scrape importer/OEM official specs, trims, color renders -> save to brand_base & catalog",
+      "2. Visit dealer website: extract dealer USP (УТП), promo conditions, reviews, official logo files (light/dark)"
+    ]
+    outputs: ["model_passport", "dealer_usp_and_logo", "verified_color_photos"]
+    next: "gate_2_1_data_qc"
+  }
+
+  controller gate_2_1_data_qc {
+    role: "Контролёр данных (чек-лист 2.1)"
+    checklist: [
+      "Все позиции из таблицы/фида дилера сопоставлены без потерь",
+      "ТТХ точные на уровне модификации (0 диапазонов, lint_specs = 0)",
+      "Фото каждого цвета подтверждены (подмена цвета запрещена)",
+      "Логотип дилера файлом (светлый/тёмный), УТП подтверждены с сайта дилера",
+      "TENET и TENET PLUS не смешаны"
+    ]
+    on_pass: "node_3_slide_builder"
+    on_fail: "node_2_data_collector"
+  }
+
+  agent node_3_slide_builder {
+    role: "Сборщик слайдов (Playwright, стандарт Синтегро 212)"
+    inputs: ["model_passport", "dealer_usp_and_logo", "verified_color_photos", "slide_texts"]
+    rules: ["Стандарт Синтегро 212.md", "1086x1448", "sample_2_3_models_before_approval"]
+    outputs: ["slides_jpg", "contact_sheet_png"]
+    next: "gate_3_1_visual_qc"
+  }
+
+  controller gate_3_1_visual_qc {
+    role: "Контролёр визуала (чек-лист 3.1)"
+    checklist: [
+      "cards_check.py = 0 ошибок (состав и цвета)",
+      "lint_specs.py = 0 ошибок",
+      "Контактный лист проверен: авто в верхних 2/3, колёса на плоскости, текст не перекрывает авто",
+      "Фото деталей соответствуют подписям",
+      "Запрещённый контент отсутствует (цены, телефоны, QR, ссылки, №1/лучший)"
+    ]
+    on_pass: "node_5_6_copy_and_rich"
+    on_fail: "node_3_slide_builder"
+  }
+
+  agent node_5_6_copy_and_rich {
+    role: "Объединённый копирайтер: тексты на картинки, заголовки, объявления, описания и рич-контент"
+    inputs: ["model_passport", "dealer_usp_and_logo", "ozon_wb_limits"]
+    outputs: ["slide_copy_json", "titles_and_ads", "ozon_annotation_6000", "wb_description_5000", "rich_ozon_json", "rich_wb_md", "cards_json"]
+    next: "gate_6_1_text_qc"
+  }
+
+  controller gate_6_1_text_qc {
+    role: "Контролёр текста (чек-лист 6.1)"
+    checklist: [
+      "lint_specs.py = 0 (нет диапазонов и «на выбор»)",
+      "lint_specs.py --forbidden = 0 (нет цен, телефонов, ссылок, «лучший/№1/самый»)",
+      "Факты и УТП подтверждены паспортом и оснащением конкретной комплектации",
+      "Длины текстов в лимитах Ozon (6000) и WB (5000)"
+    ]
+    on_pass: "node_7_pricing_manager"
+    on_fail: "node_5_6_copy_and_rich"
+  }
+
+  agent node_7_pricing_manager {
+    role: "Менеджер по ценам (таблица / фид / репрайсер + колонка согласования цен в Kaiten)"
+    inputs: ["dealer_excel_or_feed", "repricer_sheet", "cabinet_adjustments"]
+    outputs: ["prices_xlsx", "price_diff_summary", "kaiten_price_approval_column"]
+    next: "gate_7_1_pricing_qc"
+  }
+
+  controller gate_7_1_pricing_qc {
+    role: "Контролёр цен (чек-лист 7.1)"
+    checklist: [
+      "Источник цены подтверждён (таблица дилера / фид / репрайсер)",
+      "Нет подмены модификаций (точное совпадение ключа)",
+      "Цена не ниже минимальной, отклонение <= 20% или помечено для KAM",
+      "Цены согласованы менеджером в колонке Kaiten «Согласование цен»",
+      "На слайдах и в описаниях цены отсутствуют"
+    ]
+    on_pass: "node_8_package_builder"
+    on_fail: "node_7_pricing_manager"
+  }
+
+  agent node_8_package_builder {
+    role: "Сборщик пакета на согласование для клиента и KAM"
+    inputs: ["slides_jpg", "cards_json", "prices_xlsx", "dealer_usp_and_logo"]
+    outputs: ["approval_package_pdf", "order_composition_table"]
+    next: "gate_9_package_qc"
+  }
+
+  controller gate_9_package_qc {
+    role: "Финальный контролёр пакета (чек-лист 9)"
+    checklist: [
+      "Все предыдущие контрольные точки (2.1, 3.1, 6.1, 7.1) = PASS",
+      "requirements.py check = 0 open требований",
+      "Сверены последние комментарии Kaiten перед отправкой",
+      "Титул дилера, аннотация выборки и сводка цен присутствуют в PDF"
+    ]
+    on_pass: "kaiten_review_and_recursion"
+    on_fail: "node_8_package_builder"
+  }
+
+  agent node_10_excel_and_publish {
+    role: "Сборщик Excel и выгрузка на Ozon / WB"
+    trigger: "kaiten_column == Согласовано"
+    inputs: ["approved_theme", "all_positions_slides", "cards_json", "prices_xlsx"]
+    steps: [
+      "1. Полный рендер всех позиций в выбранной теме + cards_check = 0",
+      "2. Загрузка фото в S3 (s3_upload.py)",
+      "3. Сборка Excel Ozon + WB (lib/excel_build.py) с ценами после согласования 7.1",
+      "4. excel_check.py --fix -> 0 ошибок",
+      "5. Выдача в Kaiten (--deliver) и публикация по API Ozon Seller / WB OAuth 2.0 (mp_publish.py)"
+    ]
+    outputs: ["ozon_xlsx", "wb_xlsx", "publish_report"]
+  }
+
+  orchestrator node_11_orchestrator {
+    role: "Оркестратор: исключение простоя узлов, SLA-напоминания KAM, рекурсия обучения"
+    responsibilities: [
+      "Диспетчеризация заказов по узлам 0..10 без простоя (параллельные lock по заказам)",
+      "Мониторинг простоя KAM: если нет ответа/согласования > N часов -> вежливое напоминание @KAM в Kaiten",
+      "Обработка правок (рекурсия): learn.py add -> обновление checklist_defaults & dealer_profile -> перезапуск ТОЛЬКО затронутых узлов",
+      "Экспорт метрик в локальный UI: скорость, пересборки, эффективность каждого узла"
+    ]
+  }
+}

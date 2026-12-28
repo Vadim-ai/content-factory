@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>E.Car — Конвейер контента v2 (Офисный пульт)</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --card: #161c26;
+      --card-2: #1d2533;
+      --border: #283244;
+      --text: #e8eef7;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      background: #121720;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    header .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 10px; align-items: center; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    button:hover { opacity: 0.92; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px 28px 48px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 26px; font-weight: 700; margin: 6px 0 2px; }
+    .kpi .hint { font-size: 12px; color: var(--muted); }
+    h2 { font-size: 15px; font-weight: 700; margin: 26px 0 12px; display: flex; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .pill.prod { background: rgba(59,130,246,.16); color: #93c5fd; }
+    .pill.ctrl { background: rgba(168,85,247,.18); color: #d8b4fe; }
+    .pill.orch { background: rgba(34,197,94,.16); color: #86efac; }
+    .pill.warn { background: rgba(245,158,11,.18); color: #fcd34d; }
+    .pill.err { background: rgba(239,68,68,.18); color: #fca5a5; }
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 12px;
+    }
+    .node-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .node-card.controller { border-left: 3px solid var(--purple); }
+    .node-card.production { border-left: 3px solid var(--accent); }
+    .node-card.orchestrator { border-left: 3px solid var(--green); }
+    .node-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .node-id { font-weight: 700; font-size: 13px; }
+    .node-desc { font-size: 12px; color: var(--muted); }
+    .bar-bg { height: 6px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .node-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    details summary { cursor: pointer; font-size: 12px; color: #cbd5e1; }
+    details ul { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--muted); }
+    .two-col { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; margin-top: 22px; }
+    @media (max-width: 980px) { .two-col { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    a { color: #60a5fa; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab { padding: 5px 10px; font-size: 12px; border-radius: 6px; background: var(--card-2); cursor: pointer; border: 1px solid var(--border); color: var(--text); }
+    .tab.active { background: var(--accent); border-color: var(--accent); }
+    .log-item { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .log-item:last-child { border-bottom: none; }
+    .log-ts { color: var(--muted); font-size: 11px; }
+    .reason-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>E.Car — Конвейер контента v2 (RUTA + Kaiten)</h1>
+      <div class="sub" id="updatedAt">Загрузка метрик…</div>
+    </div>
+    <div class="actions">
+      <span class="pill orch">Режим: 1 ч / по команде</span>
+      <button class="secondary" onclick="loadData()">Обновить</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <h2>Цепочка агентов и контролёров (эффективность узлов)</h2>
+    <div class="nodes-grid" id="nodesGrid"></div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h2 style="margin-top:0">Заказы и активность KAM</h2>
+        <div class="tabs">
+          <button class="tab active" onclick="setFilter('active', this)">Активные</button>
+          <button class="tab" onclick="setFilter('kam', this)">Ждут KAM</button>
+          <button class="tab" onclick="setFilter('all', this)">Все</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Дилер / Бренд</th>
+                <th>МП</th>
+                <th>Статус</th>
+                <th>Узел</th>
+                <th>Пересборки</th>
+                <th>Простой</th>
+                <th>Kaiten</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:16px">
+        <div class="panel">
+          <h2 style="margin-top:0">Узел 11: Напоминания KAM и простой</h2>
+          <div id="orchBox" style="font-size:13px; color:var(--muted)">Загрузка…</div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-top:0">Рекурсия: топ причин пересборок</h2>
+          <div id="reasonsBox"></div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-top:0">Последний журнал узлов</h2>
+          <div id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let DATA = null;
+    let FILTER = 'active';
+
+    function effColor(pct) {
+      if (pct >= 85) return 'var(--green)';
+      if (pct >= 65) return 'var(--amber)';
+      return 'var(--red)';
+    }
+
+    function kindBadge(kind) {
+      if (kind === 'controller') return '<span class="pill ctrl">Контролёр</span>';
+      if (kind === 'orchestrator') return '<span class="pill orch">Оркестратор</span>';
+      return '<span class="pill prod">Производство</span>';
+    }
+
+    function setFilter(f, btn) {
+      FILTER = f;
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderOrders();
+    }
+
+    function renderKPIs(s) {
+      const cards = [
+        { label: 'Средняя скорость заказа', val: s.avg_cycle_hours != null ? `${s.avg_cycle_hours} ч` : '—', hint: `Готово/согласовано: ${s.done_orders}` },
+        { label: 'Пересборки (ревизии)', val: s.total_rebuilds, hint: `В среднем кругов: ${s.avg_rework_rounds}` },
+        { label: 'Сдача с 1-го раза', val: s.first_pass_rate_pct != null ? `${s.first_pass_rate_pct}%` : '—', hint: `Сбоев процесса: ${s.failures}` },
+        { label: 'Активные заказы', val: s.active_orders, hint: `Всего в базе: ${s.total_orders}` },
+        { label: 'Простой / Напоминания KAM', val: `${s.idle_orders_count} / ${s.kam_reminders_count}`, hint: 'Узел 11 следит за SLA' },
+        { label: 'Правил рекурсии в чек-листе', val: s.learned_checklist_rules, hint: 'Автоматически из уроков Kaiten' }
+      ];
+      document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+        <div class="kpi">
+          <div class="label">${c.label}</div>
+          <div class="val">${c.val}</div>
+          <div class="hint">${c.hint}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderNodes(nodes) {
+      document.getElementById('nodesGrid').innerHTML = nodes.map(n => `
+        <div class="node-card ${n.kind}">
+          <div class="node-top">
+            <span class="node-id">Узел ${n.id} · ${n.name}</span>
+            ${kindBadge(n.kind)}
+          </div>
+          <div class="node-desc">${n.description}</div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${n.efficiency_pct}%; background:${effColor(n.efficiency_pct)}"></div></div>
+          <div class="node-meta">
+            <span>Эффективность: <b style="color:var(--text)">${n.efficiency_pct}%</b></span>
+            <span>Пересборки: <b>${n.reworks}</b> · Активно: <b>${n.active_orders}</b></span>
+          </div>
+          ${n.checklist && n.checklist.length ? `
+            <details>
+              <summary>Чек-лист контролёра (${n.checklist.length})</summary>
+              <ul>${n.checklist.map(i => `<li>${i}</li>`).join('')}</ul>
+            </details>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderOrders() {
+      if (!DATA) return;
+      const activeSet = new Set(['queued', 'in_progress', 'revision', 'waiting_approval', 'price_approval']);
+      const rows = DATA.orders.filter(o => {
+        if (FILTER === 'active') return activeSet.has(o.status);
+        if (FILTER === 'kam') return o.needs_kam_ping || o.status === 'waiting_approval' || o.status === 'price_approval';
+        return true;
+      });
+      document.getElementById('ordersBody').innerHTML = rows.length ? rows.map(o => `
+        <tr>
+          <td><b>${o.dealer}</b><br><span style="color:var(--muted);font-size:12px">${o.brand}</span></td>
+          <td>${(o.marketplaces || []).join(', ') || '—'}</td>
+          <td><span class="pill ${o.needs_kam_ping ? 'warn' : (o.status === 'revision' ? 'err' : 'prod')}">${o.status}</span></td>
+          <td>${o.stage}</td>
+          <td>${o.revisions}</td>
+          <td>${o.inactive_hours != null ? `${o.inactive_hours} ч` : '—'}</td>
+          <td>${o.kaiten_url ? `<a href="${o.kaiten_url}" target="_blank">#${o.kaiten_id}</a>` : '—'}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="7" style="color:var(--muted)">Нет заказов по выбранному фильтру</td></tr>';
+    }
+
+    function renderSide(d) {
+      const orch = d.orchestrator || { idle_orders: [], kam_reminders: [] };
+      const parts = [];
+      if (orch.kam_reminders.length) {
+        parts.push(`<div style="margin-bottom:8px;color:#fcd34d"><b>Ждут ответа KAM (${orch.kam_reminders.length}):</b></div>` +
+          orch.kam_reminders.slice(0, 5).map(r => `<div class="log-item">${r.dealer} (${r.brand}) — ${r.inactive_hours} ч</div>`).join(''));
+      }
+      if (orch.idle_orders.length) {
+        parts.push(`<div style="margin:8px 0;color:#93c5fd"><b>Готовы к запуску без простоя (${orch.idle_orders.length}):</b></div>` +
+          orch.idle_orders.slice(0, 5).map(r => `<div class="log-item">${r.dealer} (${r.brand}) · ${r.status}</div>`).join(''));
+      }
+      document.getElementById('orchBox').innerHTML = parts.length ? parts.join('') : 'Простоя узлов и просрочек KAM нет.';
+
+      const reasons = d.top_rework_reasons || [];
+      document.getElementById('reasonsBox').innerHTML = reasons.length
+        ? reasons.map(r => `<div class="reason-row"><span>${r.reason}</span><b>${r.count}</b></div>`).join('')
+        : '<div style="font-size:12px;color:var(--muted)">Пока нет записей о пересборках.</div>';
+
+      const logs = d.recent_worklog || [];
+      document.getElementById('logBox').innerHTML = logs.length
+        ? logs.slice(0, 8).map(l => `<div class="log-item"><div class="log-ts">${l.ts || ''} · ${l.agent || 'Система'}</div><div>${l.text || ''}</div></div>`).join('')
+        : '<div style="font-size:12px;color:var(--muted)">Журнал пуст.</div>';
+    }
+
+    async function loadData() {
+      const res = await fetch('/api/metrics');
+      DATA = await res.json();
+      document.getElementById('updatedAt').textContent = `Обновлено: ${DATA.generated_at} · Доска Kaiten #1964176 · RUTA MCP подключён`;
+      renderKPIs(DATA.summary);
+      renderNodes(DATA.nodes);
+      renderOrders();
+      renderSide(DATA);
+    }
+
+    loadData();
+    setInterval(loadData, 30000);
+  </script>
+</body>
+</html>
