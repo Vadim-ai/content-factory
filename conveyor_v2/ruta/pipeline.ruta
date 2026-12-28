@@ -57,48 +57,54 @@ service ecar_conveyor_v2 {
   }
 
   agent node_2_data_collector {
-    role: "Сборщик данных: сайт импортера (при промахе кэша) -> сайт дилера (УТП и лого)"
+    role: "Сборщик данных и медиа-пакета: сайт импортера (при промахе кэша) -> сайт дилера (УТП и лого)"
     inputs: ["positions_json", "importer_cache_hit_map", "dealer_site_url"]
     steps: [
-      "1. If cache miss: scrape importer/OEM official specs, trims, color renders -> save to brand_base & catalog",
-      "2. Visit dealer website: extract dealer USP (УТП), promo conditions, reviews, official logo files (light/dark)"
+      "1. If cache miss: scrape importer/OEM official specs, trims, high-res photos strictly matching position color -> save to brand_base & catalog",
+      "2. Visit dealer website: extract verified dealer USP (УТП), purchase conditions, vector/PNG logos (light & dark)",
+      "3. Pack clean media_bundle (photo refs + logos + exact specs) for AI image composer"
     ]
-    outputs: ["model_passport", "dealer_usp_and_logo", "verified_color_photos"]
+    outputs: ["model_passport", "dealer_usp_and_logo", "verified_media_bundle"]
     next: "gate_2_1_data_qc"
   }
 
   controller gate_2_1_data_qc {
-    role: "Контролёр данных (чек-лист 2.1)"
+    role: "Контролёр данных и исходников (чек-лист 2.1 — строгий гейт перед генерацией)"
     checklist: [
       "Все позиции из таблицы/фида дилера сопоставлены без потерь",
       "ТТХ точные на уровне модификации (0 диапазонов, lint_specs = 0)",
-      "Фото каждого цвета подтверждены (подмена цвета запрещена)",
-      "Логотип дилера файлом (светлый/тёмный), УТП подтверждены с сайта дилера",
+      "ВСЕ фото в медиа-пакете соответствуют цвету конкретной позиции (подмена цвета запрещена, разрешение >= 1200px)",
+      "Логотип дилера файлом с прозрачным фоном (светлый/тёмный) и УТП подтверждены с сайта дилера",
       "TENET и TENET PLUS не смешаны"
     ]
-    on_pass: "node_3_slide_builder"
+    on_pass: "node_3_ai_slide_composer"
     on_fail: "node_2_data_collector"
   }
 
-  agent node_3_slide_builder {
-    role: "Сборщик слайдов (Playwright, стандарт Синтегро 212)"
-    inputs: ["model_passport", "dealer_usp_and_logo", "verified_color_photos", "slide_texts"]
-    rules: ["Стандарт Синтегро 212.md", "1086x1448", "sample_2_3_models_before_approval"]
+  agent node_3_ai_slide_composer {
+    role: "AI-композитор слайдов (нейросеть склеивает фото, сцену и текст; БЕЗ жёсткой HTML-скрипт склейки)"
+    engine: "multimodal_image_model" // Nano Banana / GPT Image (по подписке сотрудников)
+    inputs: ["verified_media_bundle", "slide_copy_brief", "sintegro_212_style_ref"]
+    rules: [
+      "Композицию, свет, тени, интеграцию авто и вёрстку текста выполняет нейросеть, а не HTML/CSS-скрипт",
+      "Реальные фото авто и логотипы передаются как image-референсы без искажения кузова и цвета",
+      "Соблюдается структура и качество Синтегро 212 (1086x1448, выборка 2-3 модели до согласования)"
+    ]
     outputs: ["slides_jpg", "contact_sheet_png"]
     next: "gate_3_1_visual_qc"
   }
 
   controller gate_3_1_visual_qc {
-    role: "Контролёр визуала (чек-лист 3.1)"
+    role: "AI-контролёр визуала (чек-лист 3.1)"
     checklist: [
-      "cards_check.py = 0 ошибок (состав и цвета)",
-      "lint_specs.py = 0 ошибок",
-      "Контактный лист проверен: авто в верхних 2/3, колёса на плоскости, текст не перекрывает авто",
-      "Фото деталей соответствуют подписям",
-      "Запрещённый контент отсутствует (цены, телефоны, QR, ссылки, №1/лучший)"
+      "Нет искажений кириллицы, опечаток и наложения текста на автомобиль",
+      "Автомобиль, ракурс, детали и цвет кузова точно соответствуют исходнику (нет галлюцинаций кузова)",
+      "Логотипы дилера и бренда чёткие и не искажены",
+      "Свет, тени и посадка колёс естественные; единый стиль серии по стандарту Синтегро 212",
+      "cards_check.py = 0 и отсутствует запрещённый контент (цены, телефоны, QR, ссылки, №1/лучший)"
     ]
     on_pass: "node_5_6_copy_and_rich"
-    on_fail: "node_3_slide_builder"
+    on_fail: "node_3_ai_slide_composer"
   }
 
   agent node_5_6_copy_and_rich {
