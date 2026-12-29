@@ -9,6 +9,7 @@ _to_delete/
 Отчеты/
 Интеграции/state/
 conveyor_v2/sandbox/state/
+*.app/
 Интеграции/браузер/
 Интеграции/learn/lessons.jsonl
 **/__pycache__/

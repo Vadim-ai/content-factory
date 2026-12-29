@@ -65,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send_json(check_importer_cache(brand, model))
         elif parsed.path == "/api/health":
-            self._send_json({"ok": True, "service": "ecar-conveyor-v2-ui"})
+            self._send_json({"ok": True, "service": "ecar-conveyor-v2-ui", "lan_ip": get_lan_ip(), "port": self.server.server_port})
         else:
             self._send_json({"error": "Not found"}, status=404)
 
@@ -73,6 +73,10 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/check-now":
             self._send_json({"ok": True, "metrics": compute_metrics(kam_hours=self.kam_hours)})
+        elif parsed.path == "/api/shutdown":
+            self._send_json({"ok": True, "status": "shutting_down"})
+            import threading
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
         else:
             self._send_json({"error": "Not found"}, status=404)
 

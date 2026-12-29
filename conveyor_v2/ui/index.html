@@ -135,7 +135,7 @@
       <div class="sub" id="updatedAt">Загрузка метрик…</div>
     </div>
     <div class="actions">
-      <span class="pill orch">Режим: 1 ч / по команде</span>
+      <span class="pill orch" id="lanBadge" style="cursor:pointer" title="Нажмите, чтобы скопировать адрес для команды" onclick="copyLan()">Офис: …</span>
       <button class="secondary" onclick="loadData()">Обновить</button>
     </div>
   </header>
@@ -310,6 +310,24 @@
       renderSide(DATA);
     }
 
+    let LAN_URL = '';
+    async function loadHealth() {
+      try {
+        const h = await (await fetch('/api/health')).json();
+        LAN_URL = `http://${h.lan_ip}:${h.port}`;
+        document.getElementById('lanBadge').textContent = `Офис: ${LAN_URL}`;
+      } catch (e) {}
+    }
+    function copyLan() {
+      if (!LAN_URL) return;
+      navigator.clipboard?.writeText(LAN_URL);
+      const el = document.getElementById('lanBadge');
+      const prev = el.textContent;
+      el.textContent = 'Скопировано!';
+      setTimeout(() => { el.textContent = prev; }, 1400);
+    }
+
+    loadHealth();
     loadData();
     setInterval(loadData, 30000);
   </script>
