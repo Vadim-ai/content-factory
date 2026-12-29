@@ -1,92 +1,60 @@
 {
-  "source": "Ozon Seller Category Dictionary (adapted for Ecar.factory universal pipeline)",
+  "source": "Ozon Seller & WB Official Templates — Automotive & Auto Parts (Ecar.factory v2)",
+  "max_skus_per_order": 100,
+  "price_policy": "always_empty",
   "categories": [
     {
       "id": "auto_new",
       "name": "Автомобили новые",
       "ozon_type_id": 970709172,
-      "wb_subject": "Автомобили",
+      "wb_subject": "Автомобили новые",
       "default_bg": "nfs_tunnel",
-      "required_attrs": ["Бренд", "Модель", "Комплектация", "Модификация", "Год выпуска", "Цвет кузова", "Тип двигателя", "Мощность, л.с.", "КПП", "Привод"],
+      "required_fields": [
+        {"key": "brand", "label": "Бренд"},
+        {"key": "model", "label": "Модель"},
+        {"key": "trim", "label": "Комплектация"},
+        {"key": "year", "label": "Год выпуска"},
+        {"key": "color", "label": "Цвет кузова"},
+        {"key": "engine", "label": "Тип двигателя"},
+        {"key": "volume_l", "label": "Объём двигателя, л"},
+        {"key": "hp", "label": "Мощность, л.с."},
+        {"key": "kpp", "label": "КПП"},
+        {"key": "drive", "label": "Привод"},
+        {"key": "body", "label": "Тип кузова"},
+        {"key": "weight_kg", "label": "Вес автомобиля, кг"},
+        {"key": "length_mm", "label": "Длина, мм"},
+        {"key": "width_mm", "label": "Ширина, мм"},
+        {"key": "height_mm", "label": "Высота, мм"}
+      ],
       "ozon_desc_limit": 6000,
       "wb_desc_limit": 5000
     },
     {
       "id": "auto_parts",
-      "name": "Автотовары и запчасти",
+      "name": "Автозапчасти и автотовары",
       "ozon_type_id": 91500,
       "wb_subject": "Автозапчасти",
       "default_bg": "dark_studio",
-      "required_attrs": ["Бренд", "Артикул OEM", "Совместимость (марка/модель)", "Материал", "Страна производства", "Гарантия"],
-      "ozon_desc_limit": 6000,
-      "wb_desc_limit": 5000
-    },
-    {
-      "id": "electronics",
-      "name": "Электроника и гаджеты",
-      "ozon_type_id": 15500,
-      "wb_subject": "Электроника",
-      "default_bg": "apple_light",
-      "required_attrs": ["Бренд", "Модель", "Цвет", "Объём памяти / мощность", "Интерфейсы", "Комплектация", "Гарантия"],
-      "ozon_desc_limit": 6000,
-      "wb_desc_limit": 5000
-    },
-    {
-      "id": "appliances",
-      "name": "Бытовая техника",
-      "ozon_type_id": 10500,
-      "wb_subject": "Бытовая техника",
-      "default_bg": "lifestyle_interior",
-      "required_attrs": ["Бренд", "Модель", "Мощность, Вт", "Габариты (Ш×В×Г)", "Класс энергопотребления", "Цвет", "Гарантия"],
-      "ozon_desc_limit": 6000,
-      "wb_desc_limit": 5000
-    },
-    {
-      "id": "home_garden",
-      "name": "Дом, мебель и сад",
-      "ozon_type_id": 14500,
-      "wb_subject": "Товары для дома",
-      "default_bg": "lifestyle_interior",
-      "required_attrs": ["Бренд", "Материал", "Размеры (Д×Ш×В)", "Цвет", "Вес, кг", "Страна производства"],
-      "ozon_desc_limit": 6000,
-      "wb_desc_limit": 5000
-    },
-    {
-      "id": "fashion",
-      "name": "Одежда и обувь",
-      "ozon_type_id": 7500,
-      "wb_subject": "Одежда",
-      "default_bg": "apple_light",
-      "required_attrs": ["Бренд", "Размер", "Цвет", "Состав ткани", "Сезон", "Пол", "Страна производства"],
-      "ozon_desc_limit": 6000,
-      "wb_desc_limit": 5000
-    },
-    {
-      "id": "beauty",
-      "name": "Красота и здоровье",
-      "ozon_type_id": 6500,
-      "wb_subject": "Косметика и уход",
-      "default_bg": "apple_light",
-      "required_attrs": ["Бренд", "Объём / вес", "Назначение", "Тип кожи/волос", "Состав", "Срок годности"],
-      "ozon_desc_limit": 6000,
-      "wb_desc_limit": 5000
-    },
-    {
-      "id": "sport",
-      "name": "Спорт и активный отдых",
-      "ozon_type_id": 11000,
-      "wb_subject": "Спортивные товары",
-      "default_bg": "nfs_tunnel",
-      "required_attrs": ["Бренд", "Назначение", "Материал", "Вес / нагрузка", "Размер", "Цвет"],
+      "required_fields": [
+        {"key": "brand", "label": "Бренд"},
+        {"key": "part_name", "label": "Наименование детали"},
+        {"key": "oem_number", "label": "Партномер / Артикул OEM"},
+        {"key": "compatibility", "label": "Совместимость (марка / модель авто)"},
+        {"key": "country", "label": "Страна-изготовитель"},
+        {"key": "weight_kg", "label": "Вес с упаковкой, кг"},
+        {"key": "length_mm", "label": "Длина упаковки, мм"},
+        {"key": "width_mm", "label": "Ширина упаковки, мм"},
+        {"key": "height_mm", "label": "Высота упаковки, мм"}
+      ],
       "ozon_desc_limit": 6000,
       "wb_desc_limit": 5000
     }
   ],
   "backgrounds": [
     {"id": "nfs_tunnel", "name": "Футуристичный NFS (высокий контраст, неон)"},
+    {"id": "dark_studio", "name": "Тёмный студийный подиум (графит + акцент)"},
     {"id": "apple_light", "name": "Светлая студия Apple (чистый минимализм)"},
-    {"id": "dark_studio", "name": "Тёмный премиум-подиум (графит + акцент)"},
-    {"id": "lifestyle_interior", "name": "Живой интерьер / среда использования"},
+    {"id": "lifestyle_interior", "name": "Живая среда / автосалон / сервис"},
     {"id": "custom", "name": "Свой фон (по описанию / брендбуку)"}
   ]
 }

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Ecar.factory — Enterprise Web Service (Auth + Universal Product Pipeline + Compact 1-SKU Approval + Excel Download + Kaiten/S3).
-
-Zero heavy web framework dependencies (Python stdlib + openpyxl): deploys cleanly on HIXX VPS or locally.
-Запуск:
-  python3 ecar_factory/app.py --host 0.0.0.0 --port 8080
+"""Ecar.factory v2 — Боевой Enterprise Web-сервис (Автомобили и Автозапчасти, до 100 SKU).
+- Авторизация Email + пароль (Админ / Пользователь), PBKDF2-SHA256, rate-limit, IDOR-защита.
+- Асинхронный фоновый воркер очереди (без 504 Timeout).
+- Компактный пакет согласования на 1 эталонный SKU + смена фона + рекурсия в learn.py.
+- Подсветка и дозаполнение недостающих полей прямо в веб-интерфейсе.
+- Выгрузка ОФИЦИАЛЬНЫХ шаблонов Ozon (12 листов) и WB (2 листа) с ПУСТЫМ полем цены.
+- Интеграция с Kaiten (#1964176, префикс [Ecar.factory]) и Yandex S3.
 """
 from __future__ import annotations
 
@@ -12,28 +14,44 @@ import base64
 import datetime as dt
 import hashlib
 import hmac
-import io
 import json
 import os
 import secrets
 import sqlite3
 import sys
+import threading
+import time
 import urllib.request
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
-
-import openpyxl
-from openpyxl.styles import Font, PatternFill
+from urllib.parse import urlparse
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = APP_DIR.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from ecar_factory.engine import (
+    MAX_SKUS,
+    build_clean_annotation,
+    export_order_package,
+    parse_uploaded_items,
+    record_rework_lesson,
+    validate_skus_missing_fields,
+)
+
 DATA_DIR = APP_DIR / "data"
 DB_PATH = DATA_DIR / "ecar_factory.db"
 CATS_PATH = APP_DIR / "ozon_categories.json"
 STATIC_DIR = APP_DIR / "static"
+
+KAITEN_BOARD_ID = 1964176
+KAITEN_TEST_COL_ID = 6784788  # Колонка «Очередь»
+LOGIN_ATTEMPTS: dict[str, list[float]] = {}
+WORKER_WAKE = threading.Event()
+
 
 def _load_or_create_secret() -> str:
     if os.environ.get("ECAR_FACTORY_SECRET"):
@@ -48,9 +66,6 @@ def _load_or_create_secret() -> str:
 
 
 SECRET_KEY = _load_or_create_secret()
-LOGIN_ATTEMPTS: dict[str, list[float]] = {}
-KAITEN_BOARD_ID = 1964176
-KAITEN_TEST_COL_ID = 6784788  # Колонка «Очередь» (тестовый периметр)
 
 
 def load_root_env() -> dict[str, str]:
@@ -76,7 +91,7 @@ def hash_password(password: str, salt: str | None = None) -> str:
 
 def verify_password(password: str, stored: str) -> bool:
     try:
-        salt, hex_dk = stored.split("$", 1)
+        salt, _ = stored.split("$", 1)
         return hmac.compare_digest(hash_password(password, salt), stored)
     except Exception:
         return False
@@ -103,12 +118,13 @@ def verify_session(token: str | None) -> dict[str, Any] | None:
 
 def get_db() -> sqlite3.Connection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def init_db() -> None:
+    catalog = json.loads(CATS_PATH.read_text(encoding="utf-8"))
     with get_db() as conn:
         conn.executescript(
             """
@@ -132,7 +148,12 @@ def init_db() -> None:
                 background_id TEXT NOT NULL,
                 background_note TEXT DEFAULT '',
                 source_url TEXT DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'approval_1sku',
+                status TEXT NOT NULL DEFAULT 'queued',
+                worker_stage TEXT DEFAULT '',
+                sku_count INTEGER NOT NULL DEFAULT 1,
+                skus_json TEXT NOT NULL DEFAULT '[]',
+                missing_report_json TEXT NOT NULL DEFAULT '{}',
+                sync_kaiten INTEGER NOT NULL DEFAULT 0,
                 revisions INTEGER NOT NULL DEFAULT 0,
                 kaiten_card_id INTEGER,
                 kaiten_card_url TEXT DEFAULT '',
@@ -143,9 +164,20 @@ def init_db() -> None:
             );
             """
         )
-        # Seed default Admin & Demo User if empty
-        cur = conn.execute("SELECT COUNT(*) FROM users")
-        if cur.fetchone()[0] == 0:
+        # Безопасная миграция существующей БД, если была создана в v1
+        existing_cols = {r["name"] for r in conn.execute("PRAGMA table_info(orders)").fetchall()}
+        migrations = [
+            ("worker_stage", "TEXT DEFAULT ''"),
+            ("sku_count", "INTEGER NOT NULL DEFAULT 1"),
+            ("skus_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("missing_report_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("sync_kaiten", "INTEGER NOT NULL DEFAULT 0"),
+        ]
+        for col_name, col_def in migrations:
+            if col_name not in existing_cols:
+                conn.execute(f"ALTER TABLE orders ADD COLUMN {col_name} {col_def}")
+
+        if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             now = utc_now()
             conn.execute(
                 "INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -155,28 +187,53 @@ def init_db() -> None:
                 "INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
                 ("kam@ecar.agency", "KAM Менеджер", "user", hash_password("Kam2026!"), now),
             )
-        # Seed 1 compact example order (1 SKU) if empty
-        cur = conn.execute("SELECT COUNT(*) FROM orders")
-        if cur.fetchone()[0] == 0:
+
+        if conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0:
             now = utc_now()
+            cat = catalog["categories"][0]
+            seed_skus = parse_uploaded_items(
+                None,
+                None,
+                {
+                    "brand": "KGM",
+                    "model": "Torres",
+                    "trim": "Dream",
+                    "mod": "1.5T GDI 6AT 4WD (163 л.с.)",
+                    "year": 2026,
+                    "color": "Классический белый",
+                    "company": "Delivery Car",
+                    "sku_title": "KGM Torres 1.5T GDI 6AT 4WD",
+                    "length_mm": 4705,
+                    "width_mm": 1890,
+                    "height_mm": 1710,
+                },
+                "auto_new",
+            )
+            rep = validate_skus_missing_fields(seed_skus, cat, "ozon")
             conn.execute(
                 """INSERT INTO orders (
                     user_email, company, marketplace, category_id, category_name,
                     sku_title, brand, background_id, background_note, source_url,
-                    status, revisions, kaiten_card_id, kaiten_card_url, s3_preview_url, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    status, worker_stage, sku_count, skus_json, missing_report_json, sync_kaiten,
+                    revisions, kaiten_card_id, kaiten_card_url, s3_preview_url, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     "kam@ecar.agency",
                     "Delivery Car",
                     "ozon",
                     "auto_new",
-                    "Автомобили новые",
+                    cat["name"],
                     "KGM Torres 1.5T GDI 6AT 4WD (2026, Классический белый)",
                     "KGM",
                     "nfs_tunnel",
                     "Ночной футуристичный тоннель NFS",
                     "https://kgm.ru/models/torres",
                     "approval_1sku",
+                    "Эталон 1 SKU готов к согласованию",
+                    len(seed_skus),
+                    json.dumps(seed_skus, ensure_ascii=False),
+                    json.dumps(rep, ensure_ascii=False),
+                    0,
                     0,
                     75751004,
                     "https://e-car.kaiten.ru/space/657224/boards/card/75751004",
@@ -188,7 +245,7 @@ def init_db() -> None:
 
 
 def create_kaiten_test_card(order: dict[str, Any]) -> tuple[int | None, str]:
-    """Создаёт карточку в тестовом периметре Kaiten с видимой почтой клиента."""
+    """Создаёт карточку на доске #1964176 с префиксом [Ecar.factory] и видимой почтой клиента."""
     env = load_root_env()
     domain, token = env.get("KAITEN_DOMAIN"), env.get("KAITEN_TOKEN")
     if not domain or not token:
@@ -199,18 +256,20 @@ def create_kaiten_test_card(order: dict[str, Any]) -> tuple[int | None, str]:
             truststore.inject_into_ssl()
         except Exception:
             pass
-        title = f"[Ecar.factory TEST] {order['company']} - {order['brand']} - {order['marketplace'].upper()} - {order['sku_title'][:50]}"
+        title = f"[Ecar.factory] {order['company']} - {order['brand']} - {order['marketplace'].upper()} ({order.get('sku_count', 1)} SKU)"
         desc = (
-            f"Создано через Ecar.factory (Enterprise Web)\n"
+            f"Создано через Ecar.factory\n"
             f"Email клиента: {order['user_email']}\n"
             f"Площадка: {order['marketplace'].upper()}\n"
-            f"Категория Ozon: {order['category_name']}\n"
+            f"Категория: {order['category_name']}\n"
+            f"Позиций в заказе: {order.get('sku_count', 1)} (лимит до {MAX_SKUS} SKU)\n"
+            f"Эталон 1 SKU: {order['sku_title']}\n"
             f"Фон/стиль: {order['background_id']} ({order.get('background_note', '')})\n"
-            f"Источник / фид: {order.get('source_url') or '—'}\n"
-            f"Режим согласования: компактный пакет (1 эталонный SKU)"
+            f"Источник: {order.get('source_url') or 'загруженный файл / форма'}\n"
+            f"Политика цен: пустое поле цены"
         )
         body = {
-            "title": title,
+            "title": title[:240],
             "board_id": KAITEN_BOARD_ID,
             "column_id": KAITEN_TEST_COL_ID,
             "description": desc,
@@ -234,93 +293,81 @@ def create_kaiten_test_card(order: dict[str, Any]) -> tuple[int | None, str]:
         return None, ""
 
 
-def build_marketplace_excel(order: dict[str, Any], catalog: dict[str, Any]) -> bytes:
-    """Генерирует готовую Excel-таблицу для скачивания прямо с сайта — формат зависит от выбранной площадки (Ozon / WB / Ozon+WB)."""
-    wb = openpyxl.Workbook()
-    cat = next((c for c in catalog["categories"] if c["id"] == order["category_id"]), catalog["categories"][0])
-    mp = order["marketplace"].lower()
+def process_pending_once() -> int:
+    """Обрабатывает ожидающие фоновые задачи (queued / rework_queued / approved_queued) без блокировки HTTP."""
+    catalog = json.loads(CATS_PATH.read_text(encoding="utf-8"))
+    processed = 0
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM orders WHERE status IN ('queued', 'rework_queued', 'approved_queued') ORDER BY id ASC"
+        ).fetchall()
 
-    header_fill = PatternFill("solid", fgColor="6D28D9")
-    header_font = Font(color="FFFFFF", bold=True)
+    for r in rows:
+        order = dict(r)
+        oid = order["id"]
+        cat = next((c for c in catalog["categories"] if c["id"] == order["category_id"]), catalog["categories"][0])
+        skus = json.loads(order.get("skus_json") or "[]")
+        rep = validate_skus_missing_fields(skus, cat, order["marketplace"])
 
-    def style_header(ws, cols: list[str]) -> None:
-        ws.append(cols)
-        for idx in range(1, len(cols) + 1):
-            cell = ws.cell(row=1, column=idx)
-            cell.fill = header_fill
-            cell.font = header_font
-            ws.column_dimensions[openpyxl.utils.get_column_letter(idx)].width = 24
+        if order["status"] in ("queued", "rework_queued"):
+            cid, curl = order.get("kaiten_card_id"), order.get("kaiten_card_url") or ""
+            if order["status"] == "queued" and order.get("sync_kaiten") and not cid:
+                cid, curl = create_kaiten_test_card(order)
+            s3_prev = order.get("s3_preview_url") or (
+                "https://storage.yandexcloud.net/ecar-content/Delivery-Car_KGM_v2/contact_sheet_v2_NFS_8slides.jpg"
+            )
+            stage_msg = f"Эталон 1 из {len(skus)} SKU собран (фон: {order['background_id']}) · ждёт утверждения"
+            with get_db() as conn:
+                conn.execute(
+                    """UPDATE orders SET status='approval_1sku', worker_stage=?, missing_report_json=?,
+                       kaiten_card_id=?, kaiten_card_url=?, s3_preview_url=?, updated_at=? WHERE id=?""",
+                    (stage_msg, json.dumps(rep, ensure_ascii=False), cid, curl, s3_prev, utc_now(), oid),
+                )
+            processed += 1
 
-    first_sheet_used = False
+        elif order["status"] == "approved_queued":
+            stage_msg = f"Официальный шаблон {order['marketplace'].upper()} собран ({len(skus)} SKU, цены пустые)"
+            with get_db() as conn:
+                conn.execute(
+                    "UPDATE orders SET status='ready_excel', worker_stage=?, missing_report_json=?, updated_at=? WHERE id=?",
+                    (stage_msg, json.dumps(rep, ensure_ascii=False), utc_now(), oid),
+                )
+            processed += 1
 
-    if mp in ("ozon", "both"):
-        ws = wb.active
-        ws.title = "Ozon — Выгрузка"
-        first_sheet_used = True
-        cols = [
-            "Артикул*",
-            "Название товара*",
-            "Категория Ozon*",
-            "Type ID Ozon",
-            "Бренд*",
-            "Цена, ₽",
-            "Аннотация (до 6000 зн.)",
-            "Ссылка на главное фото (S3)",
-            "Ссылки на доп. фото (S3)",
-            "Фон / стиль",
-            "Email клиента",
-        ] + cat["required_attrs"]
-        style_header(ws, cols)
-        sku_code = f"EF-OZ-{order['id']:04d}"
-        row = [
-            sku_code,
-            order["sku_title"],
-            cat["name"],
-            cat["ozon_type_id"],
-            order["brand"],
-            "",
-            f"{order['sku_title']} от {order['company']}. Категория: {cat['name']}. Проверено контролёрами Ecar.factory.",
-            order.get("s3_preview_url") or "",
-            "",
-            order["background_id"],
-            order["user_email"],
-        ] + ["Заполнено по паспорту"] * len(cat["required_attrs"])
-        ws.append(row)
+    return processed
 
-    if mp in ("wb", "both"):
-        ws = wb.create_sheet("WB — Выгрузка") if first_sheet_used else wb.active
-        ws.title = "WB — Выгрузка"
-        cols = [
-            "Артикул продавца*",
-            "Предмет WB*",
-            "Бренд*",
-            "Наименование (до 60 зн.)*",
-            "Описание (до 5000 зн.)",
-            "Медиафайлы (S3 через ;)",
-            "Фон / стиль",
-            "Email клиента",
-        ] + cat["required_attrs"]
-        style_header(ws, cols)
-        sku_code = f"EF-WB-{order['id']:04d}"
-        row = [
-            sku_code,
-            cat["wb_subject"],
-            order["brand"],
-            order["sku_title"][:60],
-            f"{order['sku_title']} — {order['company']}. Подготовлено в Ecar.factory для Wildberries.",
-            order.get("s3_preview_url") or "",
-            order["background_id"],
-            order["user_email"],
-        ] + ["Заполнено по паспорту"] * len(cat["required_attrs"])
-        ws.append(row)
 
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue()
+def _worker_loop() -> None:
+    while True:
+        try:
+            process_pending_once()
+        except Exception as exc:
+            sys.stderr.write(f"[Worker] Error: {exc}\n")
+        WORKER_WAKE.wait(timeout=2.0)
+        WORKER_WAKE.clear()
+
+
+def start_background_worker() -> None:
+    t = threading.Thread(target=_worker_loop, daemon=True, name="ecar-factory-worker")
+    t.start()
+
+
+def _serialize_order(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    d = dict(row)
+    try:
+        d["skus"] = json.loads(d.pop("skus_json", "[]") or "[]")
+    except Exception:
+        d["skus"] = []
+    try:
+        d["missing_report"] = json.loads(d.pop("missing_report_json", "{}") or "{}")
+    except Exception:
+        d["missing_report"] = {}
+    return d
 
 
 class FactoryHandler(BaseHTTPRequestHandler):
-    catalog = json.loads(CATS_PATH.read_text(encoding="utf-8"))
+    def _catalog(self) -> dict[str, Any]:
+        return json.loads(CATS_PATH.read_text(encoding="utf-8"))
 
     def _current_user(self) -> dict[str, Any] | None:
         raw_cookie = self.headers.get("Cookie")
@@ -364,17 +411,16 @@ class FactoryHandler(BaseHTTPRequestHandler):
             self._send_file(STATIC_DIR / "index.html", "text/html; charset=utf-8")
             return
         if p == "/api/health":
-            self._send_json({"ok": True, "service": "Ecar.factory", "version": "1.0"})
+            self._send_json({"ok": True, "service": "Ecar.factory", "version": "2.0", "max_skus": MAX_SKUS})
             return
         if p == "/api/catalog":
-            self._send_json(self.catalog)
+            self._send_json(self._catalog())
             return
         if p == "/api/me":
             u = self._current_user()
             self._send_json({"authenticated": bool(u), "user": u})
             return
 
-        # Protected endpoints
         user = self._current_user()
         if not user:
             self._send_json({"error": "Требуется авторизация"}, status=401)
@@ -388,7 +434,7 @@ class FactoryHandler(BaseHTTPRequestHandler):
                     rows = conn.execute(
                         "SELECT * FROM orders WHERE user_email = ? ORDER BY id DESC", (user["email"],)
                     ).fetchall()
-            self._send_json({"orders": [dict(r) for r in rows]})
+            self._send_json({"orders": [_serialize_order(r) for r in rows]})
             return
 
         if p.startswith("/api/orders/") and p.endswith("/excel"):
@@ -402,18 +448,17 @@ class FactoryHandler(BaseHTTPRequestHandler):
             if not row:
                 self._send_json({"error": "Заказ не найден"}, status=404)
                 return
-            order = dict(row)
+            order = _serialize_order(row)
             if user["role"] != "admin" and order["user_email"] != user["email"]:
                 self._send_json({"error": "Нет доступа"}, status=403)
                 return
-            xlsx = build_marketplace_excel(order, self.catalog)
-            fname = f"ecar_factory_{order['marketplace']}_order_{oid}.xlsx"
+            payload, ctype, fname = export_order_package(order, order["skus"])
             self.send_response(200)
-            self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
-            self.send_header("Content-Length", str(len(xlsx)))
+            self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
-            self.wfile.write(xlsx)
+            self.wfile.write(payload)
             return
 
         if p == "/api/admin/users":
@@ -434,7 +479,7 @@ class FactoryHandler(BaseHTTPRequestHandler):
 
         if p == "/api/login":
             ip = self.client_address[0] if self.client_address else "local"
-            now_ts = dt.datetime.now().timestamp()
+            now_ts = time.time()
             recent = [t for t in LOGIN_ATTEMPTS.get(ip, []) if now_ts - t < 60]
             if len(recent) >= 10:
                 self._send_json({"error": "Слишком много попыток входа, подождите минуту"}, status=429)
@@ -457,10 +502,7 @@ class FactoryHandler(BaseHTTPRequestHandler):
             return
 
         if p == "/api/logout":
-            self._send_json(
-                {"ok": True},
-                extra_headers={"Set-Cookie": "ef_session=; Path=/; HttpOnly; Max-Age=0"},
-            )
+            self._send_json({"ok": True}, extra_headers={"Set-Cookie": "ef_session=; Path=/; HttpOnly; Max-Age=0"})
             return
 
         user = self._current_user()
@@ -468,58 +510,118 @@ class FactoryHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "Требуется авторизация"}, status=401)
             return
 
+        catalog = self._catalog()
+
         if p == "/api/orders":
             cat_id = body.get("category_id") or "auto_new"
-            cat = next((c for c in self.catalog["categories"] if c["id"] == cat_id), self.catalog["categories"][0])
+            cat = next((c for c in catalog["categories"] if c["id"] == cat_id), catalog["categories"][0])
             mp = (body.get("marketplace") or "ozon").lower()
             if mp not in ("ozon", "wb", "both"):
                 mp = "ozon"
-            order_data = {
-                "user_email": user["email"],
+
+            file_name = body.get("file_name")
+            file_b64 = body.get("file_base64")
+            raw_bytes = base64.b64decode(file_b64) if file_b64 else None
+
+            defaults = {
+                "brand": (body.get("brand") or "").strip(),
                 "company": (body.get("company") or user["name"]).strip(),
-                "marketplace": mp,
-                "category_id": cat["id"],
-                "category_name": cat["name"],
-                "sku_title": (body.get("sku_title") or "Новый товар SKU").strip(),
-                "brand": (body.get("brand") or "Brand").strip(),
-                "background_id": body.get("background_id") or cat["default_bg"],
-                "background_note": (body.get("background_note") or "").strip(),
-                "source_url": (body.get("source_url") or "").strip(),
+                "sku_title": (body.get("sku_title") or "").strip(),
+                "model": (body.get("model") or "").strip(),
+                "trim": (body.get("trim") or "").strip(),
+                "color": (body.get("color") or "").strip(),
+                "oem_number": (body.get("oem_number") or "").strip(),
+                "compatibility": (body.get("compatibility") or "").strip(),
             }
-            cid, curl = (None, "")
-            if body.get("sync_kaiten", True):
-                cid, curl = create_kaiten_test_card(order_data)
+            try:
+                skus = parse_uploaded_items(file_name, raw_bytes, defaults, cat["id"])
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            except Exception as exc:
+                self._send_json({"error": f"Ошибка чтения файла: {exc}"}, status=400)
+                return
+
+            rep = validate_skus_missing_fields(skus, cat, mp)
+            sample_title = defaults["sku_title"] or skus[0]["title"]
+            brand_val = defaults["brand"] or skus[0].get("brand") or "Brand"
             now = utc_now()
+
             with get_db() as conn:
                 cur = conn.execute(
                     """INSERT INTO orders (
                         user_email, company, marketplace, category_id, category_name,
                         sku_title, brand, background_id, background_note, source_url,
-                        status, revisions, kaiten_card_id, kaiten_card_url, s3_preview_url, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        status, worker_stage, sku_count, skus_json, missing_report_json, sync_kaiten,
+                        revisions, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
-                        order_data["user_email"],
-                        order_data["company"],
-                        order_data["marketplace"],
-                        order_data["category_id"],
-                        order_data["category_name"],
-                        order_data["sku_title"],
-                        order_data["brand"],
-                        order_data["background_id"],
-                        order_data["background_note"],
-                        order_data["source_url"],
-                        "approval_1sku",
+                        user["email"],
+                        defaults["company"],
+                        mp,
+                        cat["id"],
+                        cat["name"],
+                        sample_title,
+                        brand_val,
+                        body.get("background_id") or cat["default_bg"],
+                        (body.get("background_note") or "").strip(),
+                        (body.get("source_url") or "").strip(),
+                        "queued",
+                        f"В очереди фонового воркера ({len(skus)} SKU)…",
+                        len(skus),
+                        json.dumps(skus, ensure_ascii=False),
+                        json.dumps(rep, ensure_ascii=False),
+                        1 if body.get("sync_kaiten", True) else 0,
                         0,
-                        cid,
-                        curl,
-                        "https://storage.yandexcloud.net/ecar-content/Delivery-Car_KGM_v2/contact_sheet_v2_NFS_8slides.jpg",
                         now,
                         now,
                     ),
                 )
                 oid = cur.lastrowid
                 row = conn.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
-            self._send_json({"ok": True, "order": dict(row)}, status=201)
+            WORKER_WAKE.set()
+            self._send_json({"ok": True, "order": _serialize_order(row)}, status=202)
+            return
+
+        if p.startswith("/api/orders/") and p.endswith("/patch-fields"):
+            oid = int(p.split("/")[3])
+            updates: dict[str, Any] = body.get("fields") or {}
+            sku_idx = body.get("sku_index")  # None = применить ко всем SKU, где поле пустое
+            with get_db() as conn:
+                row = conn.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
+                if not row:
+                    self._send_json({"error": "Заказ не найден"}, status=404)
+                    return
+                if user["role"] != "admin" and row["user_email"] != user["email"]:
+                    self._send_json({"error": "Нет доступа"}, status=403)
+                    return
+                cat = next((c for c in catalog["categories"] if c["id"] == row["category_id"]), catalog["categories"][0])
+                skus = json.loads(row["skus_json"] or "[]")
+                for s in skus:
+                    if sku_idx is not None and s.get("index") != int(sku_idx):
+                        continue
+                    for k, v in updates.items():
+                        if v not in (None, ""):
+                            if k in ("year", "hp", "length_mm", "width_mm", "height_mm"):
+                                try:
+                                    s[k] = int(float(v))
+                                except Exception:
+                                    s[k] = v
+                            elif k in ("volume_l", "weight_kg"):
+                                try:
+                                    s[k] = float(str(v).replace(",", "."))
+                                except Exception:
+                                    s[k] = v
+                            else:
+                                s[k] = str(v).strip()
+                    s["annotation"] = build_clean_annotation(s, cat["id"], row["company"])
+                rep = validate_skus_missing_fields(skus, cat, row["marketplace"])
+                conn.execute(
+                    "UPDATE orders SET skus_json=?, missing_report_json=?, updated_at=? WHERE id=?",
+                    (json.dumps(skus, ensure_ascii=False), json.dumps(rep, ensure_ascii=False), utc_now(), oid),
+                )
+                updated = conn.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
+            self._send_json({"ok": True, "order": _serialize_order(updated)})
             return
 
         if p.startswith("/api/orders/") and p.endswith("/action"):
@@ -531,17 +633,26 @@ class FactoryHandler(BaseHTTPRequestHandler):
                 if not row:
                     self._send_json({"error": "Заказ не найден"}, status=404)
                     return
+                if user["role"] != "admin" and row["user_email"] != user["email"]:
+                    self._send_json({"error": "Нет доступа"}, status=403)
+                    return
                 if action == "approve":
-                    conn.execute("UPDATE orders SET status='ready_excel', updated_at=? WHERE id=?", (now, oid))
+                    conn.execute(
+                        "UPDATE orders SET status='approved_queued', worker_stage='Тиражирование эталона и сборка официального Excel…', updated_at=? WHERE id=?",
+                        (now, oid),
+                    )
                 elif action == "rework":
                     note = (body.get("note") or "").strip()
                     new_bg = body.get("background_id") or row["background_id"]
+                    record_rework_lesson(oid, user["email"], f"Фон={new_bg}; {note}")
                     conn.execute(
-                        "UPDATE orders SET status='approval_1sku', revisions=revisions+1, background_id=?, approval_notes=?, updated_at=? WHERE id=?",
+                        """UPDATE orders SET status='rework_queued', worker_stage='Пересборка эталона 1 SKU в фоне…',
+                           revisions=revisions+1, background_id=?, approval_notes=?, updated_at=? WHERE id=?""",
                         (new_bg, note, now, oid),
                     )
                 updated = conn.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
-            self._send_json({"ok": True, "order": dict(updated)})
+            WORKER_WAKE.set()
+            self._send_json({"ok": True, "order": _serialize_order(updated)})
             return
 
         if p == "/api/admin/users":
@@ -574,13 +685,14 @@ class FactoryHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ecar.factory Enterprise Web Service")
+    parser = argparse.ArgumentParser(description="Ecar.factory v2 Enterprise Web Service")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
     init_db()
+    start_background_worker()
     srv = ThreadingHTTPServer((args.host, args.port), FactoryHandler)
-    print(f"Ecar.factory запущен: http://127.0.0.1:{args.port}")
+    print(f"Ecar.factory v2 запущен: http://127.0.0.1:{args.port}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
