@@ -9,6 +9,7 @@ _to_delete/
 Отчеты/
 Интеграции/state/
 conveyor_v2/sandbox/state/
+ecar_factory/data/
 *.app/
 Интеграции/браузер/
 Интеграции/learn/lessons.jsonl

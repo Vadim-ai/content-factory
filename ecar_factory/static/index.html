@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ecar.factory — AI Content Factory for Ozon &amp; WB</title>
+  <style>
+    :root {
+      --bg: #fafafd;
+      --surface: #ffffff;
+      --border: #e7e5f2;
+      --text: #14111f;
+      --muted: #645f7a;
+      --purple: #6d28d9;
+      --purple-dark: #4c1d95;
+      --purple-soft: #f3eeff;
+      --yellow: #facc15;
+      --yellow-soft: #fef9c3;
+      --green: #16a34a;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 300;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    a { color: var(--purple); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(18px);
+      background: rgba(250, 250, 253, 0.82);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 19px; font-weight: 500; letter-spacing: -0.02em; color: var(--text);
+    }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--purple) 0%, var(--purple-dark) 100%);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--yellow); font-weight: 700; font-size: 14px;
+    }
+    .brand span.ext { color: var(--purple); font-weight: 400; }
+    .nav-right { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 999px;
+      padding: 9px 18px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all .15s ease;
+    }
+    .btn-primary { background: var(--purple); color: #fff; }
+    .btn-primary:hover { background: var(--purple-dark); }
+    .btn-yellow { background: var(--yellow); color: #1b1429; font-weight: 600; }
+    .btn-yellow:hover { filter: brightness(0.96); }
+    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--purple); color: var(--purple); }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 24px 72px; }
+    .hero {
+      text-align: center;
+      padding: 46px 20px 38px;
+      background: radial-gradient(80% 70% at 50% 0%, rgba(109,40,217,.10) 0%, rgba(250,204,21,.08) 55%, rgba(250,250,253,0) 100%);
+      border-radius: 28px;
+      margin-bottom: 32px;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--purple-soft); color: var(--purple-dark);
+      padding: 5px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; margin-bottom: 18px;
+    }
+    .eyebrow .y { background: var(--yellow); color: #1b1429; padding: 1px 7px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 16px;
+    }
+    .hero h1 b { font-weight: 600; color: var(--purple); }
+    .hero p { max-width: 660px; margin: 0 auto 26px; font-size: 16px; color: var(--muted); font-weight: 300; }
+
+    .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 4px 20px rgba(20, 17, 31, 0.03);
+    }
+    .card h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; letter-spacing: -0.01em; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 500;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--purple-soft); color: var(--purple-dark);
+    }
+    .tag.yellow { background: var(--yellow-soft); color: #854d0e; }
+    .tag.green { background: #dcfce7; color: #166534; }
+
+    .auth-box { max-width: 430px; margin: 0 auto; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; padding: 10px 13px; border-radius: 11px;
+      border: 1px solid var(--border); background: #fff;
+      font-family: inherit; font-size: 13.5px; color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(109,40,217,.10); }
+    .two-col { display: grid; grid-template-columns: 1fr 1.35fr; gap: 22px; align-items: start; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+    .mp-pills { display: flex; gap: 8px; margin-top: 4px; }
+    .mp-pill {
+      flex: 1; text-align: center; padding: 9px; border-radius: 11px;
+      border: 1px solid var(--border); background: #fff;
+      cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    .mp-pill.active { border-color: var(--purple); background: var(--purple-soft); color: var(--purple-dark); }
+    .order-item {
+      border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      margin-bottom: 14px; background: #fff;
+    }
+    .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .order-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .order-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .preview-thumb {
+      width: 100%; max-height: 210px; object-fit: cover; border-radius: 10px;
+      border: 1px solid var(--border); margin: 8px 0 12px;
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .err { color: #dc2626; font-size: 12.5px; margin-top: 8px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="brand">
+      <span class="brand-dot">E</span>
+      <span>Ecar<span class="ext">.factory</span></span>
+    </div>
+    <div class="nav-right">
+      <span id="userBadge" class="tag hidden"></span>
+      <button id="btnLoginNav" class="btn btn-primary" onclick="scrollToLogin()">Войти</button>
+      <button id="btnLogout" class="btn btn-ghost hidden" onclick="logout()">Выйти</button>
+    </div>
+  </nav>
+
+  <!-- PUBLIC LANDING (like ruta-dev.space, Ecar.agency Purple + Yellow, Apple-light typography) -->
+  <main id="landingView" class="wrap">
+    <section class="hero">
+      <div class="eyebrow"><span class="y">Enterprise</span> Универсальный AI-конвейер контента · Ozon &amp; Wildberries</div>
+      <h1>Карточки для <b>любых товаров</b>.<br>От 1 SKU до готового Excel.</h1>
+      <p>Выбирайте шаблон категории из справочника Ozon, меняйте фон карточек под брендбук, согласуйте компактный пакет на 1 SKU и скачивайте готовую таблицу выгрузки прямо с сайта.</p>
+      <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="scrollToLogin()">Открыть кабинет</button>
+        <button class="btn btn-yellow" onclick="fillDemo('user')">Демо: Пользователь</button>
+        <button class="btn btn-ghost" onclick="fillDemo('admin')">Демо: Админ</button>
+      </div>
+    </section>
+
+    <section class="grid3">
+      <div class="card">
+        <span class="tag">Модуль Дизайн</span>
+        <h3 style="margin-top:10px">Смена фона без пересъёмки</h3>
+        <p>Футуристичный NFS, светлая студия Apple, живой интерьер или ваш фирменный фон — нейросеть сохраняет сам товар и логотипы с точностью до детали.</p>
+      </div>
+      <div class="card">
+        <span class="tag yellow">1 SKU на согласование</span>
+        <h3 style="margin-top:10px">Компактный пакет и рекурсия</h3>
+        <p>Вместо десятков тяжёлых файлов — 1 эталонный SKU для быстрого согласования. Каждая правка обучает конвейер на будущие заказы.</p>
+      </div>
+      <div class="card">
+        <span class="tag green">Ozon / WB + Kaiten + S3</span>
+        <h3 style="margin-top:10px">Excel сразу с сайта</h3>
+        <p>Формат таблицы автоматически подстраивается под выбранную площадку (Ozon или WB). Фото хранятся в S3, задача фиксируется в Kaiten.</p>
+      </div>
+    </section>
+
+    <section id="loginSection" class="card auth-box">
+      <h3 style="font-size:18px; margin-bottom:4px">Вход в Ecar.factory</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:10px">Доступ по корпоративному Email и паролю (Админ / Пользователь)</p>
+      <form onsubmit="doLogin(event)">
+        <label>Email</label>
+        <input id="loginEmail" type="email" placeholder="name@company.ru" required />
+        <label>Пароль</label>
+        <input id="loginPass" type="password" placeholder="••••••••" required />
+        <div id="loginErr" class="err"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:16px">Войти в сервис</button>
+      </form>
+      <div class="hint">Демо-доступы: <b>admin@ecar.agency</b> / Admin2026! · <b>kam@ecar.agency</b> / Kam2026!</div>
+    </section>
+  </main>
+
+  <!-- AUTHENTICATED ENTERPRISE WORKSPACE -->
+  <main id="appView" class="wrap hidden">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px; flex-wrap:wrap; gap:12px">
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px"><span class="y">Live</span> Kaiten Test Perimeter + Yandex S3</div>
+        <h1 style="font-size:28px; font-weight:300; letter-spacing:-0.02em">Рабочий кабинет <b>Ecar.factory</b></h1>
+      </div>
+      <div style="display:flex; gap:8px">
+        <button class="btn btn-ghost" onclick="loadOrders()">Обновить список</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- LEFT: CREATE ORDER FORM -->
+      <div class="card">
+        <h3 style="margin-bottom:2px">Новый заказ (компактный пакет 1 SKU)</h3>
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px">Адаптируется под любые товары по справочнику Ozon</p>
+
+        <form onsubmit="createOrder(event)">
+          <label>1. Площадка (меняет формат отчёта и Excel)</label>
+          <div class="mp-pills">
+            <div class="mp-pill active" data-mp="ozon" onclick="selectMp('ozon', this)">Ozon</div>
+            <div class="mp-pill" data-mp="wb" onclick="selectMp('wb', this)">Wildberries</div>
+            <div class="mp-pill" data-mp="both" onclick="selectMp('both', this)">Ozon + WB</div>
+          </div>
+          <div id="mpReportHint" class="hint">Выгрузка: шаблон Ozon Seller (Type ID, аннотация 6000 зн., S3 ссылки).</div>
+
+          <label>2. Шаблон категории (справочник Ozon)</label>
+          <select id="catSelect" onchange="onCategoryChange()"></select>
+          <div id="catAttrsHint" class="hint"></div>
+
+          <label>3. Фон и стиль карточек (можно менять в любой момент)</label>
+          <select id="bgSelect"></select>
+          <input id="bgNote" type="text" placeholder="Уточнение по фону (например: фиолетовый неон или белый мрамор)" style="margin-top:6px" />
+
+          <label>4. Товар (1 эталонный SKU для согласования)</label>
+          <input id="skuTitle" type="text" placeholder="Например: Кроссовер KGM Torres 4WD или Пылесос Dyson V15" required />
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+            <div>
+              <label>Бренд</label>
+              <input id="skuBrand" type="text" placeholder="KGM / Apple / Dyson" required />
+            </div>
+            <div>
+              <label>Компания / дилер</label>
+              <input id="skuCompany" type="text" placeholder="Delivery Car" required />
+            </div>
+          </div>
+
+          <label>Ссылка на сайт / фид (XML, YML, CSV)</label>
+          <input id="sourceUrl" type="url" placeholder="https://..." />
+
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:14px">
+            <input id="syncKaiten" type="checkbox" checked style="width:auto" />
+            <span>Создать карточку в тестовом периметре Kaiten (с моим Email)</span>
+          </label>
+
+          <button type="submit" class="btn btn-yellow" style="width:100%; margin-top:16px">Собрать пакет 1 SKU</button>
+          <div id="orderMsg" class="hint"></div>
+        </form>
+      </div>
+
+      <!-- RIGHT: ORDERS, 1-SKU APPROVAL & EXCEL DOWNLOAD -->
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <h3 style="margin-bottom:12px">Пакеты на согласование и выгрузка Excel</h3>
+          <div id="ordersList">Загрузка…</div>
+        </div>
+
+        <!-- ADMIN ONLY PANEL -->
+        <div id="adminPanel" class="card hidden">
+          <h3 style="margin-bottom:6px">Панель администратора · Пользователи</h3>
+          <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px">Создание аккаунтов для менеджеров и клиентов (Email + пароль)</p>
+          <form onsubmit="createUser(event)" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px">
+            <input id="newUserEmail" type="email" placeholder="client@company.ru" required />
+            <input id="newUserName" type="text" placeholder="Имя / Компания" required />
+            <input id="newUserPass" type="text" placeholder="Пароль" value="Ecar2026!" required />
+            <select id="newUserRole">
+              <option value="user">Пользователь</option>
+              <option value="admin">Администратор</option>
+            </select>
+            <button type="submit" class="btn btn-primary" style="grid-column:1 / -1">Добавить пользователя</button>
+          </form>
+          <div id="usersList" style="font-size:12.5px; color:var(--muted)"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let CATALOG = null;
+    let USER = null;
+    let SELECTED_MP = 'ozon';
+
+    function scrollToLogin() {
+      document.getElementById('loginSection').scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('loginEmail').focus();
+    }
+
+    function fillDemo(type) {
+      document.getElementById('loginEmail').value = type === 'admin' ? 'admin@ecar.agency' : 'kam@ecar.agency';
+      document.getElementById('loginPass').value = type === 'admin' ? 'Admin2026!' : 'Kam2026!';
+      scrollToLogin();
+    }
+
+    function selectMp(mp, el) {
+      SELECTED_MP = mp;
+      document.querySelectorAll('.mp-pill').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      const hints = {
+        ozon: 'Выгрузка: шаблон Ozon Seller (Type ID, аннотация 6000 зн., S3 ссылки).',
+        wb: 'Выгрузка: шаблон Wildberries (Предмет WB, наименование 60 зн., описание 5000 зн., медиа через ;).',
+        both: 'Выгрузка: единая книга Excel с двумя листами — «Ozon — Выгрузка» и «WB — Выгрузка».'
+      };
+      document.getElementById('mpReportHint').textContent = hints[mp];
+    }
+
+    function onCategoryChange() {
+      if (!CATALOG) return;
+      const cid = document.getElementById('catSelect').value;
+      const cat = CATALOG.categories.find(c => c.id === cid);
+      if (!cat) return;
+      document.getElementById('catAttrsHint').textContent = 'Атрибуты шаблона: ' + cat.required_attrs.join(', ');
+      document.getElementById('bgSelect').value = cat.default_bg;
+    }
+
+    async function init() {
+      CATALOG = await (await fetch('/api/catalog')).json();
+      const catSel = document.getElementById('catSelect');
+      catSel.innerHTML = CATALOG.categories.map(c => `<option value="${c.id}">${c.name} (Ozon #${c.ozon_type_id})</option>`).join('');
+      const bgSel = document.getElementById('bgSelect');
+      bgSel.innerHTML = CATALOG.backgrounds.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      onCategoryChange();
+
+      const me = await (await fetch('/api/me')).json();
+      if (me.authenticated) {
+        enterApp(me.user);
+      }
+    }
+
+    async function doLogin(e) {
+      e.preventDefault();
+      document.getElementById('loginErr').textContent = '';
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('loginEmail').value,
+          password: document.getElementById('loginPass').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('loginErr').textContent = data.error || 'Ошибка входа';
+        return;
+      }
+      enterApp(data.user);
+    }
+
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.reload();
+    }
+
+    function enterApp(user) {
+      USER = user;
+      document.getElementById('landingView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('btnLoginNav').classList.add('hidden');
+      document.getElementById('btnLogout').classList.remove('hidden');
+      const badge = document.getElementById('userBadge');
+      badge.textContent = `${user.email} · ${user.role === 'admin' ? 'Админ' : 'Пользователь'}`;
+      badge.classList.remove('hidden');
+      if (user.role === 'admin') {
+        document.getElementById('adminPanel').classList.remove('hidden');
+        loadUsers();
+      }
+      loadOrders();
+    }
+
+    async function createOrder(e) {
+      e.preventDefault();
+      const msg = document.getElementById('orderMsg');
+      msg.textContent = 'Создаём заказ и карточку в тестовом Kaiten…';
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          marketplace: SELECTED_MP,
+          category_id: document.getElementById('catSelect').value,
+          background_id: document.getElementById('bgSelect').value,
+          background_note: document.getElementById('bgNote').value,
+          sku_title: document.getElementById('skuTitle').value,
+          brand: document.getElementById('skuBrand').value,
+          company: document.getElementById('skuCompany').value,
+          source_url: document.getElementById('sourceUrl').value,
+          sync_kaiten: document.getElementById('syncKaiten').checked
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.textContent = data.order.kaiten_card_id
+          ? `Готово! Заказ #${data.order.id} создан, карточка Kaiten #${data.order.kaiten_card_id} добавлена.`
+          : `Готово! Заказ #${data.order.id} создан (локально).`;
+        document.getElementById('skuTitle').value = '';
+        loadOrders();
+      } else {
+        msg.textContent = data.error || 'Ошибка создания';
+      }
+    }
+
+    async function orderAction(id, action) {
+      let body = { action };
+      if (action === 'rework') {
+        const note = prompt('Что изменить (например: сменить фон на светлую студию Apple)?');
+        if (!note) return;
+        body.note = note;
+      }
+      await fetch(`/api/orders/${id}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      loadOrders();
+    }
+
+    async function loadOrders() {
+      const data = await (await fetch('/api/orders')).json();
+      const box = document.getElementById('ordersList');
+      if (!data.orders || !data.orders.length) {
+        box.innerHTML = '<div class="hint">Заказов пока нет — создайте первый пакет 1 SKU слева.</div>';
+        return;
+      }
+      box.innerHTML = data.orders.map(o => `
+        <div class="order-item">
+          <div class="order-top">
+            <div>
+              <div style="font-weight:500; font-size:15px">#${o.id} · ${o.sku_title}</div>
+              <div style="font-size:12px; color:var(--muted)">${o.company} · ${o.brand} · ${o.category_name}</div>
+            </div>
+            <span class="tag ${o.status === 'ready_excel' ? 'green' : 'yellow'}">
+              ${o.status === 'ready_excel' ? 'Согласовано · Excel готов' : 'Согласование 1 SKU'}
+            </span>
+          </div>
+          <div class="order-meta">
+            <span>Площадка: <b>${o.marketplace.toUpperCase()}</b></span>
+            <span>Фон: <b>${o.background_id}</b></span>
+            <span>Клиент: <b>${o.user_email}</b></span>
+            <span>Правки: <b>${o.revisions}</b></span>
+            ${o.kaiten_card_url ? `<a href="${o.kaiten_card_url}" target="_blank">Kaiten #${o.kaiten_card_id}</a>` : ''}
+          </div>
+          ${o.s3_preview_url ? `<a href="${o.s3_preview_url}" target="_blank"><img class="preview-thumb" src="${o.s3_preview_url}" alt="1 SKU Preview" /></a>` : ''}
+          <div class="order-actions">
+            ${o.status !== 'ready_excel' ? `<button class="btn btn-primary" onclick="orderAction(${o.id}, 'approve')">Утвердить 1 SKU</button>` : ''}
+            <button class="btn btn-ghost" onclick="orderAction(${o.id}, 'rework')">Сменить фон / правка</button>
+            <a class="btn btn-yellow" href="/api/orders/${o.id}/excel">Скачать Excel (${o.marketplace.toUpperCase()})</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadUsers() {
+      const res = await fetch('/api/admin/users');
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('usersList').innerHTML = data.users.map(u =>
+        `<div style="padding:5px 0; border-bottom:1px solid var(--border)"><b>${u.email}</b> · ${u.name} · <span class="tag">${u.role}</span></div>`
+      ).join('');
+    }
+
+    async function createUser(e) {
+      e.preventDefault();
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('newUserEmail').value,
+          name: document.getElementById('newUserName').value,
+          password: document.getElementById('newUserPass').value,
+          role: document.getElementById('newUserRole').value
+        })
+      });
+      if (res.ok) {
+        document.getElementById('newUserEmail').value = '';
+        document.getElementById('newUserName').value = '';
+        loadUsers();
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Ошибка');
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
