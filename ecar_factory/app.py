@@ -35,7 +35,20 @@ DB_PATH = DATA_DIR / "ecar_factory.db"
 CATS_PATH = APP_DIR / "ozon_categories.json"
 STATIC_DIR = APP_DIR / "static"
 
-SECRET_KEY = os.environ.get("ECAR_FACTORY_SECRET") or "ecar-factory-enterprise-secret-change-in-prod"
+def _load_or_create_secret() -> str:
+    if os.environ.get("ECAR_FACTORY_SECRET"):
+        return os.environ["ECAR_FACTORY_SECRET"]
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    sf = DATA_DIR / ".secret_key"
+    if sf.exists():
+        return sf.read_text(encoding="utf-8").strip()
+    val = secrets.token_hex(32)
+    sf.write_text(val, encoding="utf-8")
+    return val
+
+
+SECRET_KEY = _load_or_create_secret()
+LOGIN_ATTEMPTS: dict[str, list[float]] = {}
 KAITEN_BOARD_ID = 1964176
 KAITEN_TEST_COL_ID = 6784788  # Колонка «Очередь» (тестовый периметр)
 
@@ -420,13 +433,21 @@ class FactoryHandler(BaseHTTPRequestHandler):
         body = self._read_json()
 
         if p == "/api/login":
+            ip = self.client_address[0] if self.client_address else "local"
+            now_ts = dt.datetime.now().timestamp()
+            recent = [t for t in LOGIN_ATTEMPTS.get(ip, []) if now_ts - t < 60]
+            if len(recent) >= 10:
+                self._send_json({"error": "Слишком много попыток входа, подождите минуту"}, status=429)
+                return
             email = (body.get("email") or "").strip().lower()
             password = body.get("password") or ""
             with get_db() as conn:
                 row = conn.execute("SELECT * FROM users WHERE lower(email) = ?", (email,)).fetchone()
             if not row or not verify_password(password, row["password_hash"]):
+                LOGIN_ATTEMPTS[ip] = recent + [now_ts]
                 self._send_json({"error": "Неверный email или пароль"}, status=401)
                 return
+            LOGIN_ATTEMPTS.pop(ip, None)
             sess = {"id": row["id"], "email": row["email"], "name": row["name"], "role": row["role"]}
             tok = sign_session(sess)
             self._send_json(
