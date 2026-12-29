@@ -3,341 +3,530 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ecar.factory — AI Content Factory (Автомобили и Автозапчасти)</title>
+  <title>Ecar.factory — AI Content Factory</title>
   <style>
     :root {
-      --bg: #fafafd;
+      --bg: #f7f7fb;
       --surface: #ffffff;
-      --border: #e7e5f2;
-      --text: #14111f;
-      --muted: #645f7a;
+      --border: #ebe9f5;
+      --border-strong: #d8d4ec;
+      --text: #12101c;
+      --muted: #6e6a85;
       --purple: #6d28d9;
-      --purple-dark: #4c1d95;
-      --purple-soft: #f3eeff;
+      --purple-dark: #5b21b6;
+      --purple-soft: #f3efff;
       --yellow: #facc15;
-      --yellow-soft: #fef9c3;
-      --amber-border: #fde047;
+      --yellow-hover: #eab308;
+      --yellow-soft: #fefce8;
       --green: #16a34a;
-      --radius: 16px;
+      --green-soft: #f0fdf4;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-weight: 300;
+      font-weight: 400;
       -webkit-font-smoothing: antialiased;
-      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
-    a { color: var(--purple); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .nav {
-      position: sticky; top: 0; z-index: 20;
-      backdrop-filter: blur(18px);
-      background: rgba(250, 250, 253, 0.86);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 28px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .brand {
-      display: flex; align-items: center; gap: 10px;
-      font-size: 19px; font-weight: 500; letter-spacing: -0.02em; color: var(--text);
-    }
-    .brand-dot {
-      width: 28px; height: 28px; border-radius: 9px;
-      background: linear-gradient(135deg, var(--purple) 0%, var(--purple-dark) 100%);
-      display: inline-flex; align-items: center; justify-content: center;
-      color: var(--yellow); font-weight: 700; font-size: 14px;
-    }
-    .brand span.ext { color: var(--purple); font-weight: 400; }
-    .nav-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      border: none; border-radius: 999px;
-      padding: 9px 18px; font-size: 13px; font-weight: 500;
-      cursor: pointer; transition: all .15s ease;
-    }
-    .btn-primary { background: var(--purple); color: #fff; }
-    .btn-primary:hover { background: var(--purple-dark); }
-    .btn-yellow { background: var(--yellow); color: #1b1429; font-weight: 600; }
-    .btn-yellow:hover { filter: brightness(0.96); }
-    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
-    .btn-ghost:hover { border-color: var(--purple); color: var(--purple); }
 
-    .wrap { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
-    .hero {
+    /* Top Navigation */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      height: 64px;
+      padding: 0 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(247, 247, 251, 0.82);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      display: flex; align-items: center; gap: 11px;
+      font-size: 18px; font-weight: 500; letter-spacing: -0.025em;
+    }
+    .logo-mark {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: var(--purple);
+      color: var(--yellow);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 15px;
+      box-shadow: 0 6px 16px rgba(109, 40, 217, 0.22);
+    }
+    .logo span { color: var(--purple); font-weight: 400; }
+
+    .nav-tabs {
+      display: inline-flex; gap: 4px;
+      background: #eceaf6; padding: 4px; border-radius: 999px;
+    }
+    .nav-tab {
+      border: none; background: transparent;
+      padding: 6px 16px; border-radius: 999px;
+      font-family: inherit; font-size: 13px; font-weight: 500;
+      color: var(--muted); cursor: pointer; transition: all .18s ease;
+    }
+    .nav-tab.active {
+      background: var(--surface); color: var(--text);
+      box-shadow: 0 2px 8px rgba(18, 16, 28, 0.06);
+    }
+
+    .nav-user { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: none; border-radius: 999px;
+      padding: 12px 24px; font-family: inherit; font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: transform .12s ease, background .16s ease, box-shadow .16s ease;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-purple {
+      background: var(--purple); color: #fff;
+      box-shadow: 0 8px 20px rgba(109, 40, 217, 0.22);
+    }
+    .btn-purple:hover { background: var(--purple-dark); }
+    .btn-yellow {
+      background: var(--yellow); color: #161124; font-weight: 600;
+      box-shadow: 0 8px 22px rgba(250, 204, 21, 0.30);
+    }
+    .btn-yellow:hover { background: var(--yellow-hover); }
+    .btn-soft {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-soft:hover { border-color: var(--purple); color: var(--purple); }
+    .btn-sm { padding: 8px 15px; font-size: 12.5px; }
+
+    /* Centered Stage */
+    .stage {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 40px 20px 64px;
+    }
+
+    /* Landing + Login */
+    .landing-card {
+      width: 100%; max-width: 680px;
       text-align: center;
-      padding: 46px 20px 38px;
-      background: radial-gradient(80% 70% at 50% 0%, rgba(109,40,217,.10) 0%, rgba(250,204,21,.09) 55%, rgba(250,250,253,0) 100%);
-      border-radius: 28px;
-      margin-bottom: 32px;
     }
-    .eyebrow {
+    .pill-badge {
       display: inline-flex; align-items: center; gap: 8px;
-      background: var(--purple-soft); color: var(--purple-dark);
-      padding: 5px 14px; border-radius: 999px;
-      font-size: 12px; font-weight: 500; margin-bottom: 18px;
+      padding: 6px 14px; border-radius: 999px;
+      background: var(--purple-soft); color: var(--purple);
+      font-size: 12px; font-weight: 500; margin-bottom: 22px;
     }
-    .eyebrow .y { background: var(--yellow); color: #1b1429; padding: 1px 7px; border-radius: 999px; font-weight: 600; font-size: 11px; }
-    .hero h1 {
-      font-size: clamp(32px, 5vw, 50px);
+    .pill-badge b {
+      background: var(--yellow); color: #161124;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+    .hero-title {
+      font-size: clamp(34px, 5vw, 54px);
       font-weight: 300;
-      letter-spacing: -0.03em;
-      line-height: 1.08;
+      letter-spacing: -0.035em;
+      line-height: 1.07;
       margin-bottom: 16px;
     }
-    .hero h1 b { font-weight: 600; color: var(--purple); }
-    .hero p { max-width: 680px; margin: 0 auto 26px; font-size: 15.5px; color: var(--muted); font-weight: 300; }
-
-    .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 32px; }
-    .card {
+    .hero-title strong { font-weight: 600; color: var(--purple); }
+    .hero-sub {
+      font-size: 16.5px; font-weight: 300; color: var(--muted);
+      max-width: 540px; margin: 0 auto 32px; line-height: 1.55;
+    }
+    .login-sheet {
+      width: 100%; max-width: 400px;
+      margin: 0 auto;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-      box-shadow: 0 4px 20px rgba(20, 17, 31, 0.03);
+      border-radius: 24px;
+      padding: 28px;
+      text-align: left;
+      box-shadow: 0 20px 50px rgba(18, 16, 28, 0.05);
     }
-    .card h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; letter-spacing: -0.01em; }
-    .card p { font-size: 13.5px; color: var(--muted); }
-    .tag {
-      display: inline-block; font-size: 11px; font-weight: 500;
-      padding: 3px 9px; border-radius: 999px;
-      background: var(--purple-soft); color: var(--purple-dark);
+    .login-sheet h3 { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .login-sheet p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+    .demo-chips { display: flex; gap: 8px; margin-bottom: 16px; }
+    .demo-chip {
+      flex: 1; padding: 7px 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg);
+      font-size: 12px; color: var(--muted); cursor: pointer; text-align: center;
+      transition: all .15s;
     }
-    .tag.yellow { background: var(--yellow-soft); color: #854d0e; }
-    .tag.green { background: #dcfce7; color: #166534; }
+    .demo-chip:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-soft); }
 
-    .auth-box { max-width: 430px; margin: 0 auto; }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; font-weight: 500; }
-    input, select, textarea {
-      width: 100%; padding: 10px 13px; border-radius: 11px;
-      border: 1px solid var(--border); background: #fff;
-      font-family: inherit; font-size: 13.5px; color: var(--text);
-      outline: none;
+    /* Quiz Shell */
+    .quiz-shell {
+      width: 100%; max-width: 760px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 36px 40px;
+      box-shadow: 0 24px 60px rgba(18, 16, 28, 0.05);
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(109,40,217,.10); }
-    .two-col { display: grid; grid-template-columns: 1fr 1.4fr; gap: 22px; align-items: start; }
-    @media (max-width: 920px) { .two-col { grid-template-columns: 1fr; } }
-    .mp-pills { display: flex; gap: 8px; margin-top: 4px; }
-    .mp-pill {
-      flex: 1; text-align: center; padding: 9px; border-radius: 11px;
-      border: 1px solid var(--border); background: #fff;
-      cursor: pointer; font-size: 13px; font-weight: 500;
+    @media (max-width: 640px) { .quiz-shell { padding: 24px 20px; border-radius: 22px; } }
+
+    .progress-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; color: var(--muted); margin-bottom: 10px; font-weight: 500;
     }
-    .mp-pill.active { border-color: var(--purple); background: var(--purple-soft); color: var(--purple-dark); }
-    .dropzone {
-      border: 1.5px dashed #c4b5fd;
-      background: #faf7ff;
-      border-radius: 12px;
-      padding: 14px;
-      text-align: center;
-      font-size: 12.5px;
-      color: var(--purple-dark);
+    .progress-track {
+      width: 100%; height: 6px; background: #efedf8;
+      border-radius: 999px; overflow: hidden; margin-bottom: 30px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--purple) 0%, #9333ea 65%, var(--yellow) 100%);
+      border-radius: 999px;
+      transition: width .32s cubic-bezier(.4,0,.2,1);
+    }
+
+    .step-title {
+      font-size: 28px; font-weight: 300; letter-spacing: -0.03em;
+      margin-bottom: 6px; line-height: 1.18;
+    }
+    .step-title b { font-weight: 600; }
+    .step-sub { font-size: 14.5px; color: var(--muted); margin-bottom: 26px; font-weight: 300; }
+
+    /* Choice Cards */
+    .choices-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .choices-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 640px) { .choices-2, .choices-3 { grid-template-columns: 1fr; } }
+
+    .choice-card {
+      position: relative;
+      border: 1.5px solid var(--border);
+      background: #fcfcfe;
+      border-radius: 20px;
+      padding: 22px 20px;
       cursor: pointer;
-      transition: all .15s ease;
+      transition: all .18s ease;
+      display: flex; flex-direction: column; gap: 8px;
     }
-    .dropzone.drag { background: var(--purple-soft); border-color: var(--purple); }
-    .order-item {
-      border: 1px solid var(--border); border-radius: 14px; padding: 16px;
-      margin-bottom: 14px; background: #fff;
+    .choice-card:hover {
+      border-color: #c4b5fd;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(109, 40, 217, 0.06);
     }
-    .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
-    .order-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
-    .order-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .preview-thumb {
-      width: 100%; max-height: 195px; object-fit: cover; border-radius: 10px;
-      border: 1px solid var(--border); margin: 8px 0 12px;
+    .choice-card.selected {
+      border-color: var(--purple);
+      background: var(--purple-soft);
+      box-shadow: 0 10px 26px rgba(109, 40, 217, 0.10);
     }
-    .missing-box {
-      background: #fffbeb;
-      border: 1px solid var(--amber-border);
-      border-radius: 12px;
-      padding: 11px 13px;
-      margin: 8px 0 12px;
-      font-size: 12.5px;
+    .choice-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; background: var(--surface);
+      border: 1px solid var(--border); margin-bottom: 4px;
     }
-    .missing-box b { color: #854d0e; font-weight: 600; }
-    .missing-chip {
-      display: inline-block;
-      background: #fef08a;
-      color: #713f12;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 11.5px;
-      font-weight: 500;
-      margin: 4px 5px 0 0;
+    .choice-card.selected .choice-icon {
+      background: var(--purple); color: var(--yellow); border-color: var(--purple);
     }
-    .ok-box {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
+    .choice-title { font-size: 16px; font-weight: 500; letter-spacing: -0.015em; }
+    .choice-desc { font-size: 13px; color: var(--muted); line-height: 1.42; font-weight: 300; }
+    .choice-check {
+      position: absolute; top: 16px; right: 16px;
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 1.5px solid var(--border-strong); background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; color: transparent;
+    }
+    .choice-card.selected .choice-check {
+      background: var(--purple); border-color: var(--purple); color: var(--yellow);
+    }
+
+    /* Scene Swatches */
+    .swatch {
+      height: 52px; border-radius: 12px; margin: 0 30px 6px 0;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .sw-nfs { background: linear-gradient(135deg, #090d1a 0%, #1e1b4b 55%, #f97316 100%); }
+    .sw-apple { background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 60%, #e2e8f0 100%); }
+    .sw-dark { background: linear-gradient(135deg, #18181b 0%, #27272a 65%, #6d28d9 100%); }
+    .sw-life { background: linear-gradient(135deg, #292524 0%, #57534e 60%, #facc15 100%); }
+
+    /* Inputs */
+    .field-label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin: 14px 0 6px; }
+    .inp {
+      width: 100%; padding: 12px 15px; border-radius: 14px;
+      border: 1.5px solid var(--border); background: #fff;
+      font-family: inherit; font-size: 14px; color: var(--text);
+      outline: none; transition: border-color .15s;
+    }
+    .inp:focus { border-color: var(--purple); box-shadow: 0 0 0 4px rgba(109,40,217,.08); }
+
+    .drop-area {
+      margin-top: 14px;
+      border: 1.5px dashed #c4b5fd;
+      background: #faf8ff;
+      border-radius: 18px;
+      padding: 24px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .16s ease;
+    }
+    .drop-area:hover, .drop-area.drag { background: var(--purple-soft); border-color: var(--purple); }
+    .drop-area b { color: var(--purple); font-weight: 500; }
+
+    /* Quiz Footer */
+    .quiz-footer {
+      margin-top: 30px; padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+
+    /* Step 5 Result & Missing Highlighter */
+    .result-preview {
+      display: grid; grid-template-columns: 200px 1fr; gap: 20px;
+      background: #faf9fe; border: 1px solid var(--border);
+      border-radius: 20px; padding: 18px; margin-bottom: 18px;
+      align-items: center;
+    }
+    @media (max-width: 600px) { .result-preview { grid-template-columns: 1fr; } }
+    .result-preview img {
+      width: 100%; height: 140px; object-fit: cover;
+      border-radius: 12px; border: 1px solid var(--border);
+      background: linear-gradient(135deg, #12101c 0%, #3b0764 60%, #f59e0b 100%);
+    }
+    .alert-missing {
+      background: var(--yellow-soft);
+      border: 1.5px solid #fde047;
+      border-radius: 18px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .alert-missing h4 { font-size: 14.5px; font-weight: 600; color: #713f12; margin-bottom: 6px; }
+    .chip-miss {
+      display: inline-block; background: #fef08a; color: #713f12;
+      font-size: 12px; font-weight: 500; padding: 3px 10px;
+      border-radius: 999px; margin: 4px 6px 0 0;
+    }
+    .inline-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
+    }
+    @media (max-width: 560px) { .inline-grid { grid-template-columns: 1fr; } }
+    .alert-ok {
+      background: var(--green-soft);
+      border: 1.5px solid #bbf7d0;
       color: #166534;
-      border-radius: 10px;
-      padding: 8px 12px;
-      margin: 8px 0 12px;
-      font-size: 12px;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 13.5px;
       font-weight: 500;
+      margin-bottom: 18px;
     }
-    .fix-drawer {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed #fde047;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+
+    /* History / Admin list */
+    .wide-shell { width: 100%; max-width: 880px; }
+    .pkg-row {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 20px 24px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
     }
-    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
-    .err { color: #dc2626; font-size: 12.5px; margin-top: 8px; }
+    .err { color: #dc2626; font-size: 13px; margin-top: 10px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <nav class="nav">
-    <div class="brand">
-      <span class="brand-dot">E</span>
-      <span>Ecar<span class="ext">.factory</span></span>
+  <header class="topbar">
+    <div class="logo">
+      <span class="logo-mark">E</span>
+      <div>Ecar<span>.factory</span></div>
     </div>
-    <div class="nav-right">
-      <span id="userBadge" class="tag hidden"></span>
-      <button id="btnLoginNav" type="button" class="btn btn-primary" onclick="scrollToLogin()">Войти</button>
-      <button id="btnLogout" type="button" class="btn btn-ghost hidden" onclick="logout()">Выйти</button>
+
+    <div id="appTabs" class="nav-tabs hidden">
+      <button type="button" class="nav-tab active" data-tab="quiz" onclick="switchTab('quiz', this)">Новый пакет</button>
+      <button type="button" class="nav-tab" data-tab="history" onclick="switchTab('history', this)">Мои пакеты (<span id="ordersCount">0</span>)</button>
+      <button id="tabAdmin" type="button" class="nav-tab hidden" data-tab="admin" onclick="switchTab('admin', this)">Админ</button>
     </div>
-  </nav>
 
-  <!-- PUBLIC LANDING -->
-  <main id="landingView" class="wrap">
-    <section class="hero">
-      <div class="eyebrow"><span class="y">Enterprise v2</span> Автомобили и Автозапчасти · До 100 SKU · Ozon &amp; WB</div>
-      <h1>AI-конвейер карточек <b>Ecar.factory</b>.<br>1 SKU на согласование — официальный Excel на выходе.</h1>
-      <p>Загружайте прайс или фид до 100 SKU, меняйте фон карточек, проверяйте пустые обязательные поля прямо в интерфейсе и скачивайте официальные многолистовые шаблоны Ozon и WB.</p>
-      <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" onclick="scrollToLogin()">Войти в кабинет</button>
-        <button type="button" class="btn btn-yellow" onclick="fillDemo('user')">Демо: Менеджер</button>
-        <button type="button" class="btn btn-ghost" onclick="fillDemo('admin')">Демо: Админ</button>
-      </div>
-    </section>
+    <div class="nav-user">
+      <span id="userEmailLabel" class="hidden"></span>
+      <button id="btnLogout" type="button" class="btn btn-soft btn-sm hidden" onclick="logout()">Выйти</button>
+    </div>
+  </header>
 
-    <section class="grid3">
-      <div class="card">
-        <span class="tag">Авто и запчасти · до 100 SKU</span>
-        <h3 style="margin-top:10px">Официальные шаблоны Ozon и WB</h3>
-        <p>Заполняет оригинальный 12-листовый шаблон Ozon (`Шаблон` + `validation`) и 2-листовый шаблон WB (`Товары`) с пустым полем цены.</p>
-      </div>
-      <div class="card">
-        <span class="tag yellow">Подсветка пустых полей</span>
-        <h3 style="margin-top:10px">Контроль данных прямо в UI</h3>
-        <p>Если в прайсе нет веса, габаритов, OEM-артикула или мощности — сервис подсветит их жёлтыми чипами и даст дозаполнить в 1 клик.</p>
-      </div>
-      <div class="card">
-        <span class="tag green">1 SKU эталон + Kaiten + S3</span>
-        <h3 style="margin-top:10px">Быстрое согласование</h3>
-        <p>Компактный пакет на 1 эталонный SKU, смена фона в любой момент и мгновенное скачивание готовой таблицы прямо с сайта.</p>
-      </div>
-    </section>
+  <!-- 1. LANDING + CLEAN LOGIN -->
+  <main id="landingView" class="stage">
+    <div class="landing-card">
+      <div class="pill-badge"><b>Ecar.agency</b> Конвейер карточек Ozon и Wildberries</div>
+      <h1 class="hero-title">Контент и таблицы МП<br>за <strong>5 простых шагов</strong>.</h1>
+      <p class="hero-sub">Выберите категорию, сцену и загрузите прайс до 100 SKU — сервис подсветит пустые поля и отдаст готовый официальный Excel.</p>
 
-    <section id="loginSection" class="card auth-box">
-      <h3 style="font-size:18px; margin-bottom:4px">Вход в Ecar.factory</h3>
-      <p style="font-size:13px; color:var(--muted); margin-bottom:10px">Доступ по корпоративному Email и паролю (Админ / Пользователь)</p>
-      <div>
-        <label>Email</label>
-        <input id="loginEmail" type="email" placeholder="name@company.ru" />
-        <label>Пароль</label>
-        <input id="loginPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+      <div class="login-sheet">
+        <h3>Вход в сервис</h3>
+        <p>Выберите демо-роль в 1 клик или введите свой доступ</p>
+        <div class="demo-chips">
+          <div class="demo-chip" onclick="fillDemo('user')">Менеджер (KAM)</div>
+          <div class="demo-chip" onclick="fillDemo('admin')">Администратор</div>
+        </div>
+        <label class="field-label" style="margin-top:0">Корпоративный Email</label>
+        <input id="loginEmail" class="inp" type="email" placeholder="name@ecar.agency" />
+        <label class="field-label">Пароль</label>
+        <input id="loginPass" class="inp" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
         <div id="loginErr" class="err"></div>
-        <button id="btnSubmitLogin" type="button" class="btn btn-primary" style="width:100%; margin-top:16px" onclick="doLogin()">Войти в сервис</button>
+        <button id="btnSubmitLogin" type="button" class="btn btn-purple" style="width:100%; margin-top:18px" onclick="doLogin()">Продолжить →</button>
       </div>
-      <div class="hint">Демо-вход: <b>admin@ecar.agency</b> / Admin2026! · <b>kam@ecar.agency</b> / Kam2026!</div>
-    </section>
+    </div>
   </main>
 
-  <!-- AUTHENTICATED WORKSPACE -->
-  <main id="appView" class="wrap hidden">
-    <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px; flex-wrap:wrap; gap:12px">
-      <div>
-        <div class="eyebrow" style="margin-bottom:8px"><span class="y">v2 Engine</span> Официальные шаблоны МП · Цены пустые · До 100 SKU</div>
-        <h1 style="font-size:28px; font-weight:300; letter-spacing:-0.02em">Кабинет <b>Ecar.factory</b></h1>
+  <!-- 2. GUIDED 5-STEP QUIZ -->
+  <main id="quizView" class="stage hidden">
+    <div class="quiz-shell">
+      <div class="progress-top">
+        <span id="stepCounter">Шаг 1 из 5</span>
+        <span id="stepSummaryChip" style="color:var(--purple)">Автомобили · Ozon</span>
       </div>
-      <button type="button" class="btn btn-ghost" onclick="renderOrders()">Обновить</button>
+      <div class="progress-track"><div id="progressBar" class="progress-bar" style="width:20%"></div></div>
+
+      <!-- STEP 1: CATEGORY -->
+      <section id="qStep1">
+        <h2 class="step-title">Что будем <b>выгружать</b>?</h2>
+        <p class="step-sub">От выбора зависит набор обязательных характеристик и шаблон маркетплейса.</p>
+        <div class="choices-2">
+          <div class="choice-card selected" data-cat="auto_new" onclick="pickCategory('auto_new', this)">
+            <span class="choice-check">✓</span>
+            <div class="choice-icon">🚗</div>
+            <div class="choice-title">Новые автомобили</div>
+            <div class="choice-desc">12-листовый шаблон Ozon и шаблон WB: кузов, двигатель, КПП, привод, габариты и вес.</div>
+          </div>
+          <div class="choice-card" data-cat="auto_parts" onclick="pickCategory('auto_parts', this)">
+            <span class="choice-check">✓</span>
+            <div class="choice-icon">⚙️</div>
+            <div class="choice-title">Автозапчасти и товары</div>
+            <div class="choice-desc">Партномер OEM, совместимость с моделями, ТН ВЭД 8708, вес и габариты упаковки.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: MARKETPLACE -->
+      <section id="qStep2" class="hidden">
+        <h2 class="step-title">Выберите <b>площадку</b></h2>
+        <p class="step-sub">Сервис автоматически сформирует оригинальную структуру листов выбранного маркетплейса (поле цены остаётся пустым).</p>
+        <div class="choices-3">
+          <div class="choice-card selected" data-mp="ozon" onclick="pickMp('ozon', this)">
+            <span class="choice-check">✓</span>
+            <div class="choice-icon">🟦</div>
+            <div class="choice-title">Ozon</div>
+            <div class="choice-desc">Книга `.xlsx` с листами `Шаблон`, `configs` и `validation`.</div>
+          </div>
+          <div class="choice-card" data-mp="wb" onclick="pickMp('wb', this)">
+            <span class="choice-check">✓</span>
+            <div class="choice-icon">🟪</div>
+            <div class="choice-title">Wildberries</div>
+            <div class="choice-desc">Книга `.xlsx` с листами `Товары` и `Инструкция`.</div>
+          </div>
+          <div class="choice-card" data-mp="both" onclick="pickMp('both', this)">
+            <span class="choice-check">✓</span>
+            <div class="choice-icon">⚡</div>
+            <div class="choice-title">Ozon + WB</div>
+            <div class="choice-desc">Готовый `.zip` сразу с двумя отдельными книгами.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: VISUAL SCENE / BACKGROUND -->
+      <section id="qStep3" class="hidden">
+        <h2 class="step-title">Выберите <b>фон карточек</b></h2>
+        <p class="step-sub">Модуль Дизайн строит единую сцену вокруг товара, сохраняя оригинал и логотипы. Фон можно сменить в любой момент.</p>
+        <div class="choices-2">
+          <div class="choice-card selected" data-bg="nfs_tunnel" onclick="pickBg('nfs_tunnel', this)">
+            <span class="choice-check">✓</span>
+            <div class="swatch sw-nfs"></div>
+            <div class="choice-title">Футуристичный NFS</div>
+            <div class="choice-desc">Высокий контраст, ночной неон, мокрый асфальт и тонкие HUD-иконки.</div>
+          </div>
+          <div class="choice-card" data-bg="apple_light" onclick="pickBg('apple_light', this)">
+            <span class="choice-check">✓</span>
+            <div class="swatch sw-apple"></div>
+            <div class="choice-title">Светлая студия Apple</div>
+            <div class="choice-desc">Чистый светлый воздух, мягкая контактная тень и лёгкая типографика.</div>
+          </div>
+          <div class="choice-card" data-bg="dark_studio" onclick="pickBg('dark_studio', this)">
+            <span class="choice-check">✓</span>
+            <div class="swatch sw-dark"></div>
+            <div class="choice-title">Тёмный подиум</div>
+            <div class="choice-desc">Графитовый шоурум с фиолетово-жёлтым контровым светом Ecar.agency.</div>
+          </div>
+          <div class="choice-card" data-bg="lifestyle_interior" onclick="pickBg('lifestyle_interior', this)">
+            <span class="choice-check">✓</span>
+            <div class="swatch sw-life"></div>
+            <div class="choice-title">Реальный автосалон</div>
+            <div class="choice-desc">Архитектура современного дилерского центра и тёплый дневной свет.</div>
+          </div>
+        </div>
+        <input id="bgNote" class="inp" type="text" placeholder="Пожелание к фону или брендбуку (необязательно)" style="margin-top:14px" />
+      </section>
+
+      <!-- STEP 4: LOAD DATA (<= 100 SKU) -->
+      <section id="qStep4" class="hidden">
+        <h2 class="step-title">Добавьте <b>товары</b> (до 100 SKU)</h2>
+        <p class="step-sub">Укажите бренд и загрузите прайс — мы соберём эталон на 1 SKU и проверим обязательные поля всего списка.</p>
+
+        <div class="choices-2" style="margin-bottom:6px">
+          <div>
+            <label class="field-label" style="margin-top:0">Бренд *</label>
+            <input id="skuBrand" class="inp" type="text" placeholder="Например: TENET, KGM, Bosch" />
+          </div>
+          <div>
+            <label class="field-label" style="margin-top:0">Дилер / Компания *</label>
+            <input id="skuCompany" class="inp" type="text" placeholder="Например: Delivery Car" />
+          </div>
+        </div>
+
+        <div id="dropzone" class="drop-area" onclick="pickFileProgrammatic()">
+          <div style="font-size:22px; margin-bottom:4px">📄</div>
+          <div>Перетащите прайс <b>.xlsx / .csv / .xml</b> сюда или <b>нажмите для выбора</b></div>
+          <div id="droppedFileInfo" style="margin-top:6px; font-size:13px; font-weight:600; color:var(--purple)"></div>
+        </div>
+
+        <label class="field-label">Или вставьте строки из Excel (Cmd+V) / напишите 1 модель одной строкой</label>
+        <textarea id="pasteRows" class="inp" rows="3" placeholder="Артикул;Бренд;Модель;Комплектация;Модификация;Год;Цвет&#10;DC-01;KGM;Torres;Dream;1.5T 6AT 4WD (163 л.с.);2026;Белый"></textarea>
+        <div id="step4Err" class="err"></div>
+      </section>
+
+      <!-- STEP 5: RESULT, MISSING FIELDS FIXER & EXCEL DOWNLOAD -->
+      <section id="qStep5" class="hidden">
+        <h2 class="step-title">Пакет готов: <b>проверка и выгрузка</b></h2>
+        <p id="step5Sub" class="step-sub"></p>
+        <div id="step5Body"></div>
+      </section>
+
+      <div id="quizFooter" class="quiz-footer">
+        <button id="btnPrev" type="button" class="btn btn-soft hidden" onclick="prevStep()">← Назад</button>
+        <div style="flex:1"></div>
+        <button id="btnNext" type="button" class="btn btn-purple" onclick="nextStep()">Далее →</button>
+      </div>
     </div>
+  </main>
 
-    <div class="two-col">
-      <!-- LEFT: CREATE ORDER -->
-      <div class="card">
-        <h3 style="margin-bottom:2px">Новый заказ (до 100 SKU)</h3>
-        <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px">Сначала собирается 1 эталонный SKU, затем официальный Excel под площадку</p>
-
-        <label>1. Площадка выгрузки</label>
-        <div class="mp-pills">
-          <div class="mp-pill active" data-mp="ozon" onclick="selectMp('ozon', this)">Ozon</div>
-          <div class="mp-pill" data-mp="wb" onclick="selectMp('wb', this)">Wildberries</div>
-          <div class="mp-pill" data-mp="both" onclick="selectMp('both', this)">Ozon + WB (ZIP)</div>
-        </div>
-        <div id="mpReportHint" class="hint">Выход: официальный 12-листовый шаблон Ozon (поле цены пустое).</div>
-
-        <label>2. Категория</label>
-        <select id="catSelect" onchange="onCategoryChange()"></select>
-        <div id="catAttrsHint" class="hint"></div>
-
-        <label>3. Ассортимент до 100 SKU (перетащите .csv/.xml/.xlsx сюда или вставьте строки из Excel)</label>
-        <div id="dropzone" class="dropzone" onclick="pickFileProgrammatic()">
-          Перетащите файл прайса/фида сюда или нажмите для выбора (.csv, .xml, .xlsx)
-          <div id="droppedFileInfo" style="font-weight:600; margin-top:4px"></div>
-        </div>
-        <textarea id="pasteRows" rows="3" placeholder="Либо скопируйте строки прямо из Excel / CSV и вставьте сюда (первая строка — заголовки: Артикул;Бренд;Модель;Комплектация;Год;Цвет)" style="margin-top:8px"></textarea>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
-          <div>
-            <label>Бренд *</label>
-            <input id="skuBrand" type="text" placeholder="KGM / TENET / Bosch" />
-          </div>
-          <div>
-            <label>Компания / дилер *</label>
-            <input id="skuCompany" type="text" placeholder="Delivery Car" />
-          </div>
-        </div>
-
-        <label>Модель / наименование 1 SKU (если без таблицы)</label>
-        <input id="skuTitle" type="text" placeholder="Например: KGM Torres 1.5T 4WD (163 л.с.) или Фильтр 04E115561H" />
-
-        <label>4. Фон карточек (Модуль Дизайн)</label>
-        <select id="bgSelect"></select>
-        <input id="bgNote" type="text" placeholder="Пожелание к фону (необязательно)" style="margin-top:6px" />
-
-        <label>Ссылка на сайт дилера / фид</label>
-        <input id="sourceUrl" type="url" placeholder="https://..." />
-
-        <button id="btnCreateOrder" type="button" class="btn btn-yellow" style="width:100%; margin-top:16px" onclick="createOrder()">Собрать эталон 1 SKU и проверить поля</button>
-        <div id="orderMsg" class="hint"></div>
+  <!-- 3. MY PACKAGES HISTORY -->
+  <main id="historyView" class="stage hidden">
+    <div class="wide-shell">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
+        <h2 class="step-title" style="margin:0">Мои <b>пакеты</b></h2>
+        <button type="button" class="btn btn-purple btn-sm" onclick="startNewQuiz()">+ Новый пакет</button>
       </div>
+      <div id="ordersList"></div>
+    </div>
+  </main>
 
-      <!-- RIGHT: ORDERS & ADMIN -->
-      <div>
-        <div class="card" style="margin-bottom:18px">
-          <h3 style="margin-bottom:12px">Заказы, подсветка пустых полей и скачивание Excel</h3>
-          <div id="ordersList">Загрузка…</div>
-        </div>
-
-        <div id="adminPanel" class="card hidden">
-          <h3 style="margin-bottom:6px">Панель администратора</h3>
-          <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px">Добавление пользователей и подключение API-моста к боевому серверу Kaiten/AI</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px">
-            <input id="newUserEmail" type="email" placeholder="client@company.ru" />
-            <input id="newUserName" type="text" placeholder="Имя / Компания" />
-            <input id="newUserPass" type="text" placeholder="Пароль" value="Ecar2026!" />
-            <select id="newUserRole">
-              <option value="user">Пользователь</option>
-              <option value="admin">Администратор</option>
-            </select>
-            <button type="button" class="btn btn-primary" style="grid-column:1 / -1" onclick="createUser()">Добавить пользователя</button>
-          </div>
-          <div id="usersList" style="font-size:12.5px; color:var(--muted); margin-bottom:14px"></div>
-
-          <label>Опционально: URL боевого бэкенда (туннель к офисной станции для Kaiten / AI)</label>
-          <div style="display:flex; gap:8px">
-            <input id="apiBridgeUrl" type="url" placeholder="https://api.ecar.factory" />
-            <button type="button" class="btn btn-ghost" onclick="saveBridgeUrl()">Сохранить</button>
-          </div>
-        </div>
+  <!-- 4. ADMIN VIEW -->
+  <main id="adminView" class="stage hidden">
+    <div class="quiz-shell">
+      <h2 class="step-title">Управление <b>доступами</b></h2>
+      <p class="step-sub">Добавление сотрудников и клиентов (Email + пароль)</p>
+      <div class="choices-2" style="margin-bottom:12px">
+        <input id="newUserEmail" class="inp" type="email" placeholder="client@company.ru" />
+        <input id="newUserName" class="inp" type="text" placeholder="Имя / Компания" />
+        <input id="newUserPass" class="inp" type="text" placeholder="Пароль" value="Ecar2026!" />
+        <select id="newUserRole" class="inp">
+          <option value="user">Пользователь</option>
+          <option value="admin">Администратор</option>
+        </select>
       </div>
+      <button type="button" class="btn btn-purple btn-sm" onclick="createUser()">Добавить пользователя</button>
+      <div id="usersList" style="margin-top:20px; font-size:13.5px; color:var(--muted)"></div>
     </div>
   </main>
 

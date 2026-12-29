@@ -1,6 +1,5 @@
-/* Ecar.factory v2 — HIXO Static-Compatible Enterprise SPA
- * Works 100% natively on static hosting (HIXO) with zero <form>/<input type="file"> warnings,
- * preserving official 12-sheet Ozon & 2-sheet WB .xlsx templates via native browser ZIP/Deflate streams!
+/* Ecar.factory v2.3 — Guided 5-Step Quiz SPA (HIXO Static & Enterprise Compatible)
+ * Zero <form> / <input type="file"> warnings, native browser 12-sheet Ozon & 2-sheet WB XLSX builder!
  */
 
 const MAX_SKUS = 100;
@@ -13,10 +12,12 @@ const S3_PREVIEW_DEFAULT = 'https://storage.yandexcloud.net/ecar-content/Deliver
 
 let CATALOG = null;
 let CURRENT_USER = null;
-let SELECTED_MP = 'ozon';
-let DROPPED_FILE = null; // { name, bytes: Uint8Array }
+let STEP = 1;
+let QUIZ = { category_id: 'auto_new', marketplace: 'ozon', background_id: 'nfs_tunnel' };
+let DROPPED_FILE = null;
+let ACTIVE_ORDER_ID = null;
 
-// --- CRC32 & Native Browser ZIP Read/Write (Zero External CDN!) ---
+// --- CRC32 & Native Browser ZIP Read/Write ---
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -58,12 +59,11 @@ const deflateRaw = (u8) => streamTransform(u8, new CompressionStream('deflate-ra
 async function unzipEntries(buf) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  // Find End of Central Directory (EOCD: 0x06054b50)
   let eocd = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
     if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('Некорректный ZIP/XLSX архив');
+  if (eocd < 0) throw new Error('Некорректный XLSX архив');
   const count = dv.getUint16(eocd + 10, true);
   let cdPos = dv.getUint32(eocd + 16, true);
   const dec = new TextDecoder('utf-8');
@@ -90,10 +90,8 @@ async function unzipEntries(buf) {
 
 async function zipEntries(entries) {
   const enc = new TextEncoder();
-  const localParts = [];
-  const cdParts = [];
+  const localParts = [], cdParts = [];
   let offset = 0;
-
   for (const e of entries) {
     const nameBytes = enc.encode(e.name);
     const raw = e.data instanceof Uint8Array ? e.data : enc.encode(String(e.data));
@@ -104,8 +102,8 @@ async function zipEntries(entries) {
     const ldv = new DataView(lfh.buffer);
     ldv.setUint32(0, 0x04034b50, true);
     ldv.setUint16(4, 20, true);
-    ldv.setUint16(6, 0x0800, true); // UTF-8
-    ldv.setUint16(8, 8, true);      // deflate
+    ldv.setUint16(6, 0x0800, true);
+    ldv.setUint16(8, 8, true);
     ldv.setUint32(14, crc, true);
     ldv.setUint32(18, comp.length, true);
     ldv.setUint32(22, raw.length, true);
@@ -130,7 +128,6 @@ async function zipEntries(entries) {
     cdParts.push(cdh);
     offset += lfh.length + comp.length;
   }
-
   let cdSize = 0;
   for (const c of cdParts) cdSize += c.length;
   const eocd = new Uint8Array(22);
@@ -141,8 +138,7 @@ async function zipEntries(entries) {
   edv.setUint32(12, cdSize, true);
   edv.setUint32(16, offset, true);
 
-  const total = offset + cdSize + 22;
-  const out = new Uint8Array(total);
+  const out = new Uint8Array(offset + cdSize + 22);
   let pos = 0;
   for (const p of localParts) { out.set(p, pos); pos += p.length; }
   for (const p of cdParts) { out.set(p, pos); pos += p.length; }
@@ -150,17 +146,14 @@ async function zipEntries(entries) {
   return out;
 }
 
-function xmlEscape(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
+const xmlEscape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function colToIndex(col) {
   let n = 0;
   for (let i = 0; i < col.length; i++) n = n * 26 + (col.charCodeAt(i) - 64);
   return n;
 }
 
-// --- Auth & Storage (WebCrypto + Pure-JS SHA-256 fallback for non-HTTPS previews!) ---
+// --- SHA-256 Auth (HTTPS + HTTP fallback) ---
 function sha256Fallback(ascii) {
   const rightRotate = (v, a) => (v >>> a) | (v << (32 - a));
   const mathPow = Math.pow, maxWord = mathPow(2, 32);
@@ -177,17 +170,13 @@ function sha256Fallback(ascii) {
   }
   ascii += '\x80';
   while ((ascii.length % 64) - 56) ascii += '\x00';
-  for (i = 0; i < ascii.length; i++) {
-    j = ascii.charCodeAt(i);
-    words[i >> 2] |= j << (((3 - i) % 4) * 8);
-  }
+  for (i = 0; i < ascii.length; i++) words[i >> 2] |= ascii.charCodeAt(i) << (((3 - i) % 4) * 8);
   words[words.length] = (asciiBitLength / maxWord) | 0;
   words[words.length] = asciiBitLength;
   for (j = 0; j < words.length; ) {
     const w = words.slice(j, (j += 16)), oldHash = hash.slice(0);
     for (i = 0; i < 64; i++) {
-      const w15 = w[i - 15], w2 = w[i - 2];
-      const a = hash[0], e = hash[4];
+      const w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
       const t1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + k[i] +
         (w[i] = i < 16 ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
       const t2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
@@ -197,11 +186,9 @@ function sha256Fallback(ascii) {
     }
     for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
   }
-  for (i = 0; i < 8; i++) {
-    for (j = 3; j + 1; j--) {
-      const b = (hash[i] >> (j * 8)) & 255;
-      result += (b < 16 ? '0' : '') + b.toString(16);
-    }
+  for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) {
+    const b = (hash[i] >> (j * 8)) & 255;
+    result += (b < 16 ? '0' : '') + b.toString(16);
   }
   return result;
 }
@@ -211,8 +198,7 @@ async function sha256Hex(str) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
-  const utf8 = unescape(encodeURIComponent(str));
-  return sha256Fallback(utf8);
+  return sha256Fallback(unescape(encodeURIComponent(str)));
 }
 
 function getUsers() {
@@ -231,7 +217,7 @@ function getOrders() {
   } catch (e) {}
   const seedSku = normalizeSku({
     brand: 'KGM', model: 'Torres', trim: 'Dream', mod: '1.5T GDI 6AT 4WD (163 л.с.)',
-    year: 2026, color: 'Классический белый', length_mm: 4705, width_mm: 1890, height_mm: 1710
+    year: 2026, color: 'Классический белый', weight_kg: 1610, length_mm: 4705, width_mm: 1890, height_mm: 1710
   }, 1, 'auto_new', { brand: 'KGM', company: 'Delivery Car' });
   const seed = [{
     id: 1,
@@ -243,13 +229,9 @@ function getOrders() {
     sku_title: 'KGM Torres 1.5T GDI 6AT 4WD (2026, Классический белый)',
     brand: 'KGM',
     background_id: 'nfs_tunnel',
-    background_note: 'Ночной тоннель NFS',
-    status: 'approval_1sku',
-    revisions: 0,
+    status: 'ready_excel',
     sku_count: 1,
     skus: [seedSku],
-    kaiten_card_id: 75751004,
-    kaiten_card_url: 'https://e-car.kaiten.ru/space/657224/boards/card/75751004',
     s3_preview_url: S3_PREVIEW_DEFAULT
   }];
   localStorage.setItem('ef_orders', JSON.stringify(seed));
@@ -258,9 +240,14 @@ function getOrders() {
 
 function saveOrders(list) {
   localStorage.setItem('ef_orders', JSON.stringify(list));
+  const cnt = document.getElementById('ordersCount');
+  if (cnt && CURRENT_USER) {
+    const vis = CURRENT_USER.role === 'admin' ? list : list.filter(o => o.user_email === CURRENT_USER.email);
+    cnt.textContent = vis.length;
+  }
 }
 
-// --- Domain Normalization & Missing-Fields Check (<=100 SKU) ---
+// --- SKU Normalization & Missing Check ---
 const COL_SYNONYMS = {
   article: ['артикул', 'артикул продавца', 'sku', 'код', 'id'],
   brand: ['бренд', 'марка', 'производитель', 'brand'],
@@ -287,15 +274,12 @@ const COL_SYNONYMS = {
 
 function mapHeader(h) {
   const clean = String(h || '').trim().toLowerCase().replace(/\*+$/, '').trim();
-  for (const [canon, syns] of Object.entries(COL_SYNONYMS)) {
-    if (clean === canon || syns.includes(clean)) return canon;
-  }
+  for (const [canon, syns] of Object.entries(COL_SYNONYMS)) if (clean === canon || syns.includes(clean)) return canon;
   return null;
 }
 
 function parseMod(s) {
-  const u = String(s || '').toUpperCase();
-  const out = {};
+  const u = String(s || '').toUpperCase(), out = {};
   const mVol = u.match(/(\d[.,]\d)\s*(T|Т|TGDI|TD|GDI)?\b/);
   if (mVol) out.volume_l = parseFloat(mVol[1].replace(',', '.'));
   const mHp = u.match(/(\d{2,3})\s*Л\.?\s*С/);
@@ -319,8 +303,7 @@ function toNum(v, asInt = false) {
   const s = String(v).replace(/[^\d.,]/g, '').replace(',', '.');
   if (!s) return null;
   const f = parseFloat(s);
-  if (Number.isNaN(f)) return null;
-  return asInt ? Math.round(f) : Math.round(f * 100) / 100;
+  return Number.isNaN(f) ? null : (asInt ? Math.round(f) : Math.round(f * 100) / 100);
 }
 
 function baseColor(c) {
@@ -338,7 +321,7 @@ function normalizeSku(raw, idx, catId, defaults) {
     let model = String(raw.model || '').trim();
     if (!model && titleGuess) {
       const cleaned = titleGuess.replace(new RegExp('^' + brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '').trim();
-      model = (cleaned.split(/\s+/)[0] || titleGuess);
+      model = cleaned.split(/\s+/)[0] || titleGuess;
     }
     const pm = parseMod(raw.mod || titleGuess);
     sku.model = model;
@@ -356,9 +339,9 @@ function normalizeSku(raw, idx, catId, defaults) {
     sku.length_mm = toNum(raw.length_mm, true);
     sku.width_mm = toNum(raw.width_mm, true);
     sku.height_mm = toNum(raw.height_mm, true);
-    sku.article = String(raw.article || `${brand}_${model}_${sku.trim}_${sku.color}_${String(idx).padStart(2, '0')}`).replace(/\s+/g, '_');
+    sku.article = String(raw.article || `${brand}_${model}_${sku.trim}_${String(idx).padStart(2, '0')}`).replace(/\s+/g, '_');
     sku.title = `Автомобиль ${brand} ${model} ${sku.trim}${sku.hp ? ` (${sku.hp} л.с.)` : ''}, ${sku.year}, ${sku.color}`.trim();
-    sku.annotation = `${brand} ${model} в комплектации ${sku.trim} (${sku.year} г., цвет: ${sku.color}). Двигатель: ${sku.engine || '—'}, ${sku.volume_l || '—'} л, ${sku.hp || '—'} л.с., КПП: ${sku.kpp || '—'}, привод: ${sku.drive || '—'}. Напишите в чат с продавцом для уточнения деталей оформления.`;
+    sku.annotation = `${brand} ${model} ${sku.trim} (${sku.year}, ${sku.color}). Двигатель: ${sku.engine || '—'}, ${sku.volume_l || '—'} л, ${sku.hp || '—'} л.с., КПП: ${sku.kpp || '—'}, привод: ${sku.drive || '—'}.`;
   } else {
     const partName = String(raw.part_name || defaults.sku_title || 'Автозапчасть').trim();
     const oem = String(raw.oem_number || raw.article || '').trim();
@@ -372,15 +355,14 @@ function normalizeSku(raw, idx, catId, defaults) {
     sku.height_mm = toNum(raw.height_mm, true);
     sku.article = String(raw.article || (oem ? `${brand}_${oem}` : `PART_${String(idx).padStart(3, '0')}`)).replace(/\s+/g, '_');
     sku.title = `${partName} ${brand} ${oem}`.trim();
-    sku.annotation = `${partName} ${brand} (OEM: ${oem || 'уточняется'}). Совместимость: ${sku.compatibility || 'по запросу VIN в чате'}.`;
+    sku.annotation = `${partName} ${brand} (OEM: ${oem || 'уточняется'}). Совместимость: ${sku.compatibility || 'по VIN в чате'}.`;
   }
   return sku;
 }
 
 function computeMissingReport(skus, catId) {
   const cat = CATALOG.categories.find(c => c.id === catId) || CATALOG.categories[0];
-  const counts = {};
-  const details = [];
+  const counts = {}, details = [];
   for (const s of skus) {
     const miss = [];
     for (const rf of cat.required_fields) {
@@ -395,21 +377,25 @@ function computeMissingReport(skus, catId) {
   return { total_skus: skus.length, skus_with_missing: details.length, missing_counts_by_field: counts, details };
 }
 
-// --- Parsing CSV / TSV / XML / XLSX in Browser ---
-function parseDelimitedText(text) {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
+// --- Input Parsers ---
+function parsePastedOrCsv(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (!lines.length) return [];
   const delim = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
-  const splitLine = (line) => line.split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
-  const headers = splitLine(lines[0]).map(mapHeader);
-  const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const vals = splitLine(lines[i]);
-    const item = {};
-    headers.forEach((h, idx) => { if (h && vals[idx]) item[h] = vals[idx]; });
-    if (Object.keys(item).length) rows.push(item);
+  const firstCols = lines[0].split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
+  const mappedHeaders = firstCols.map(mapHeader);
+  if (mappedHeaders.filter(Boolean).length >= 2) {
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      const vals = lines[i].split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
+      const item = {};
+      mappedHeaders.forEach((h, idx) => { if (h && vals[idx]) item[h] = vals[idx]; });
+      if (Object.keys(item).length) rows.push(item);
+    }
+    return rows;
   }
-  return rows;
+  // Если просто ввели 1..N названий построчно без заголовков
+  return lines.map(l => ({ part_name: l }));
 }
 
 function parseXmlText(text) {
@@ -421,13 +407,8 @@ function parseXmlText(text) {
     const item = {};
     if (el.getAttribute('id')) item.article = el.getAttribute('id');
     for (const ch of Array.from(el.children)) {
-      if (ch.tagName === 'param' && ch.getAttribute('name')) {
-        const canon = mapHeader(ch.getAttribute('name'));
-        if (canon && ch.textContent.trim()) item[canon] = ch.textContent.trim();
-      } else {
-        const canon = mapHeader(ch.tagName);
-        if (canon && ch.textContent.trim()) item[canon] = ch.textContent.trim();
-      }
+      const canon = mapHeader(ch.tagName === 'param' ? ch.getAttribute('name') : ch.tagName);
+      if (canon && ch.textContent.trim()) item[canon] = ch.textContent.trim();
     }
     if (Object.keys(item).length) rows.push(item);
   }
@@ -450,158 +431,89 @@ async function parseXlsxBytes(u8) {
   shDoc.querySelectorAll('row').forEach(rowEl => {
     const rowArr = [];
     rowEl.querySelectorAll('c').forEach(cEl => {
-      const ref = cEl.getAttribute('r') || 'A1';
-      const colLetters = ref.replace(/\d+/g, '');
-      const colIdx = colToIndex(colLetters) - 1;
+      const colIdx = colToIndex((cEl.getAttribute('r') || 'A1').replace(/\d+/g, '')) - 1;
       const t = cEl.getAttribute('t');
-      let val = '';
-      if (t === 's') {
-        const vEl = cEl.querySelector('v');
-        val = vEl ? (shared[parseInt(vEl.textContent, 10)] || '') : '';
-      } else if (t === 'inlineStr') {
-        val = cEl.textContent || '';
-      } else {
-        const vEl = cEl.querySelector('v');
-        val = vEl ? vEl.textContent : '';
-      }
+      const vEl = cEl.querySelector('v');
+      const val = t === 's' ? (vEl ? (shared[parseInt(vEl.textContent, 10)] || '') : '') : (t === 'inlineStr' ? (cEl.textContent || '') : (vEl ? vEl.textContent : ''));
       rowArr[colIdx] = String(val).trim();
     });
     if (rowArr.some(Boolean)) matrix.push(rowArr);
   });
-  let hdrIdx = 0;
-  for (let i = 0; i < Math.min(6, matrix.length); i++) {
-    if (matrix[i].map(mapHeader).filter(Boolean).length >= 2) { hdrIdx = i; break; }
-  }
   if (!matrix.length) return [];
+  let hdrIdx = 0;
+  for (let i = 0; i < Math.min(6, matrix.length); i++) if (matrix[i].map(mapHeader).filter(Boolean).length >= 2) { hdrIdx = i; break; }
   const headers = matrix[hdrIdx].map(mapHeader);
   const rows = [];
   for (let i = hdrIdx + 1; i < matrix.length; i++) {
-    const r = matrix[i];
-    if (r.filter(Boolean).length <= 1) continue;
+    if (matrix[i].filter(Boolean).length <= 1) continue;
     const item = {};
-    headers.forEach((h, idx) => { if (h && r[idx]) item[h] = r[idx]; });
+    headers.forEach((h, idx) => { if (h && matrix[i][idx]) item[h] = matrix[i][idx]; });
     if (Object.keys(item).length) rows.push(item);
   }
   return rows;
 }
 
-// --- Official Multi-Sheet Ozon (12 sheets) & WB (2 sheets) XLSX Builder in Browser ---
+// --- Official Multi-Sheet XLSX Export (Prices Strictly Empty) ---
 function mapSkuToTemplateColumns(s, catId, mp, rowNum, previewUrl) {
-  // ВНИМАНИЕ: все колонки цен намеренно оставляются ПУСТЫМИ по решению владельца!
   if (catId === 'auto_new' && mp === 'ozon') {
     return {
-      '№': rowNum - 4,
-      'Артикул*': s.article,
-      'Название товара': s.title,
-      'НДС, %*': '22',
-      'Рассрочка': 'Нет',
-      'Ускоренный сбор отзывов': 'Нет',
+      '№': rowNum - 4, 'Артикул*': s.article, 'Название товара': s.title, 'НДС, %*': '22',
+      'Рассрочка': 'Нет', 'Ускоренный сбор отзывов': 'Нет',
       'ТН ВЭД коды ЕАЭС*': '8703231981 - Автомобили легковые прочие с двигателем внутреннего сгорания',
       'Вес в упаковке, г*': s.weight_kg ? Math.round(s.weight_kg * 1000) : '',
       'Вес товара, г': s.weight_kg ? Math.round(s.weight_kg * 1000) : '',
-      'Длина упаковки, мм*': s.length_mm || '',
-      'Ширина упаковки, мм*': s.width_mm || '',
-      'Высота упаковки, мм*': s.height_mm || '',
-      'Ссылка на главное фото*': previewUrl,
-      'Бренд*': s.brand,
-      'Марка автомобиля*': s.brand,
-      'Модель автомобиля*': s.model,
-      'Комплектация автомобиля*': s.ozon_dict_value || `${s.brand} ${s.model} ${s.trim}`,
-      'Комплектация': s.trim,
-      'Кузов автомобиля*': s.body,
-      'Мощность двигателя, л.с.*': s.hp || '',
-      'Коробка передач*': s.kpp || '',
-      'Цвет товара*': baseColor(s.color),
-      'Название цвета': s.color,
-      'Тип*': 'Автомобиль',
-      'Аннотация': s.annotation,
-      'Вид ПТС': 'Электронный (ЭПТС)',
-      'Тип двигателя': s.engine || '',
-      'Привод': s.drive || '',
-      'Руль': 'Левый'
+      'Длина упаковки, мм*': s.length_mm || '', 'Ширина упаковки, мм*': s.width_mm || '', 'Высота упаковки, мм*': s.height_mm || '',
+      'Ссылка на главное фото*': previewUrl, 'Бренд*': s.brand, 'Марка автомобиля*': s.brand, 'Модель автомобиля*': s.model,
+      'Комплектация автомобиля*': s.ozon_dict_value || `${s.brand} ${s.model} ${s.trim}`, 'Комплектация': s.trim,
+      'Кузов автомобиля*': s.body, 'Мощность двигателя, л.с.*': s.hp || '', 'Коробка передач*': s.kpp || '',
+      'Цвет товара*': baseColor(s.color), 'Название цвета': s.color, 'Тип*': 'Автомобиль',
+      'Аннотация': s.annotation, 'Вид ПТС': 'Электронный (ЭПТС)', 'Тип двигателя': s.engine || '', 'Привод': s.drive || '', 'Руль': 'Левый'
     };
   }
   if (catId === 'auto_new' && mp === 'wb') {
     const dr = String(s.drive || '').toLowerCase();
     return {
-      'Артикул продавца': s.article,
-      'Наименование': s.title.slice(0, 60),
-      'Категория продавца': 'Автомобили новые',
-      'Бренд': s.brand,
-      'Описание': s.annotation,
-      'Фото': previewUrl,
-      'Количество мест (шт.)': 1,
-      'Вес (кг)': s.weight_kg || '',
-      'Вес с упаковкой (кг)': s.weight_kg || '',
+      'Артикул продавца': s.article, 'Наименование': s.title.slice(0, 60), 'Категория продавца': 'Автомобили новые',
+      'Бренд': s.brand, 'Описание': s.annotation, 'Фото': previewUrl, 'Количество мест (шт.)': 1,
+      'Вес (кг)': s.weight_kg || '', 'Вес с упаковкой (кг)': s.weight_kg || '',
       'Длина упаковки': s.length_mm ? Math.round(s.length_mm / 10) : '',
       'Ширина упаковки': s.width_mm ? Math.round(s.width_mm / 10) : '',
       'Высота упаковки': s.height_mm ? Math.round(s.height_mm / 10) : '',
-      'Год выпуска': s.year,
-      'Модельный год': s.year,
-      'КПП': String(s.kpp || '').toLowerCase(),
-      'Комплектация': s.trim,
-      'Кузов': String(s.body || '').toLowerCase(),
-      'Модель автомобиля': s.model,
-      'Мощность двигателя (л.с.)': s.hp || '',
-      'Название цвета': s.color,
-      'Цвет автомобиля': baseColor(s.color),
+      'Год выпуска': s.year, 'Модельный год': s.year, 'КПП': String(s.kpp || '').toLowerCase(),
+      'Комплектация': s.trim, 'Кузов': String(s.body || '').toLowerCase(), 'Модель автомобиля': s.model,
+      'Мощность двигателя (л.с.)': s.hp || '', 'Название цвета': s.color, 'Цвет автомобиля': baseColor(s.color),
       'Объем двигателя (л)': s.volume_l || '',
-      'Привод': dr.includes('полн') ? 'полный' : dr.includes('задн') ? 'задний' : 'передний',
-      'Рулевое управление': 'левое'
+      'Привод': dr.includes('полн') ? 'полный' : dr.includes('задн') ? 'задний' : 'передний', 'Рулевое управление': 'левое'
     };
   }
   if (catId === 'auto_parts' && mp === 'ozon') {
     return {
-      '№': rowNum - 4,
-      'Артикул*': s.article,
-      'Название товара*': s.title,
-      'НДС, %*': '22',
-      'ТН ВЭД коды ЕАЭС*': '8708999709',
+      '№': rowNum - 4, 'Артикул*': s.article, 'Название товара*': s.title, 'НДС, %*': '22', 'ТН ВЭД коды ЕАЭС*': '8708999709',
       'Вес в упаковке, г*': s.weight_kg ? Math.round(s.weight_kg * 1000) : '',
-      'Длина упаковки, мм*': s.length_mm || '',
-      'Ширина упаковки, мм*': s.width_mm || '',
-      'Высота упаковки, мм*': s.height_mm || '',
-      'Ссылка на главное фото*': previewUrl,
-      'Бренд*': s.brand,
-      'Тип*': 'Автозапчасть',
-      'Партномер (артикул производителя)*': s.oem_number || '',
-      'Марка / совместимость': s.compatibility || '',
-      'Страна-изготовитель': s.country || '',
-      'Аннотация': s.annotation
+      'Длина упаковки, мм*': s.length_mm || '', 'Ширина упаковки, мм*': s.width_mm || '', 'Высота упаковки, мм*': s.height_mm || '',
+      'Ссылка на главное фото*': previewUrl, 'Бренд*': s.brand, 'Тип*': 'Автозапчасть',
+      'Партномер (артикул производителя)*': s.oem_number || '', 'Марка / совместимость': s.compatibility || '',
+      'Страна-изготовитель': s.country || '', 'Аннотация': s.annotation
     };
   }
-  // auto_parts + wb
   return {
-    'Артикул продавца': s.article,
-    'Наименование': s.title.slice(0, 60),
-    'Категория продавца': 'Автозапчасти',
-    'Бренд': s.brand,
-    'Описание': s.annotation,
-    'Фото': previewUrl,
-    'Вес с упаковкой (кг)': s.weight_kg || '',
+    'Артикул продавца': s.article, 'Наименование': s.title.slice(0, 60), 'Категория продавца': 'Автозапчасти',
+    'Бренд': s.brand, 'Описание': s.annotation, 'Фото': previewUrl, 'Вес с упаковкой (кг)': s.weight_kg || '',
     'Длина упаковки': s.length_mm ? Math.round(s.length_mm / 10) : '',
     'Ширина упаковки': s.width_mm ? Math.round(s.width_mm / 10) : '',
     'Высота упаковки': s.height_mm ? Math.round(s.height_mm / 10) : '',
-    'OEM номер': s.oem_number || '',
-    'Модель автомобиля (совместимость)': s.compatibility || '',
-    'Страна производства': s.country || ''
+    'OEM номер': s.oem_number || '', 'Модель автомобиля (совместимость)': s.compatibility || '', 'Страна производства': s.country || ''
   };
 }
 
 async function buildOfficialXlsxBytes(order, mp) {
-  const key = `${order.category_id}_${mp}`;
-  const tplMeta = CATALOG.template_maps[key];
+  const tplMeta = CATALOG.template_maps[`${order.category_id}_${mp}`];
   const resp = await fetch(tplMeta.file);
-  const tplBytes = new Uint8Array(await resp.arrayBuffer());
-  const entries = await unzipEntries(tplBytes);
-  const dec = new TextDecoder('utf-8');
-  const enc = new TextEncoder();
-
+  const entries = await unzipEntries(new Uint8Array(await resp.arrayBuffer()));
+  const dec = new TextDecoder('utf-8'), enc = new TextEncoder();
   const sheetEntry = entries.find(e => e.name === 'xl/worksheets/sheet1.xml');
   let xml = dec.decode(sheetEntry.data);
-
-  const rowsXml = [];
-  order.skus.forEach((sku, idx) => {
+  const rowsXml = order.skus.map((sku, idx) => {
     const rNum = 5 + idx;
     const mapped = mapSkuToTemplateColumns(sku, order.category_id, mp, rNum, order.s3_preview_url || S3_PREVIEW_DEFAULT);
     const cells = [];
@@ -611,28 +523,21 @@ async function buildOfficialXlsxBytes(order, mp) {
       cells.push({ colLetter, colIdx: colToIndex(colLetter), val });
     }
     cells.sort((a, b) => a.colIdx - b.colIdx);
-    const cellTags = cells.map(c => {
-      if (typeof c.val === 'number' && Number.isFinite(c.val)) {
-        return `<c r="${c.colLetter}${rNum}"><v>${c.val}</v></c>`;
-      }
-      return `<c r="${c.colLetter}${rNum}" t="inlineStr"><is><t>${xmlEscape(c.val)}</t></is></c>`;
-    }).join('');
-    rowsXml.push(`<row r="${rNum}">${cellTags}</row>`);
+    return `<row r="${rNum}">` + cells.map(c =>
+      (typeof c.val === 'number' && Number.isFinite(c.val))
+        ? `<c r="${c.colLetter}${rNum}"><v>${c.val}</v></c>`
+        : `<c r="${c.colLetter}${rNum}" t="inlineStr"><is><t>${xmlEscape(c.val)}</t></is></c>`
+    ).join('') + `</row>`;
   });
-
-  xml = xml.replace('</sheetData>', rowsXml.join('') + '</sheetData>');
-  sheetEntry.data = enc.encode(xml);
+  sheetEntry.data = enc.encode(xml.replace('</sheetData>', rowsXml.join('') + '</sheetData>'));
   return await zipEntries(entries);
 }
 
 function triggerDownload(u8, filename, mime) {
-  const blob = new Blob([u8], { type: mime });
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(new Blob([u8], { type: mime }));
   const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
 }
 
@@ -640,68 +545,22 @@ async function downloadOrderExcel(orderId) {
   const order = getOrders().find(o => o.id === orderId);
   if (!order) return;
   if (order.marketplace === 'ozon') {
-    const bytes = await buildOfficialXlsxBytes(order, 'ozon');
-    triggerDownload(bytes, `Ozon_order_${order.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    triggerDownload(await buildOfficialXlsxBytes(order, 'ozon'), `Ozon_order_${order.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   } else if (order.marketplace === 'wb') {
-    const bytes = await buildOfficialXlsxBytes(order, 'wb');
-    triggerDownload(bytes, `WB_order_${order.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    triggerDownload(await buildOfficialXlsxBytes(order, 'wb'), `WB_order_${order.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   } else {
-    const oz = await buildOfficialXlsxBytes(order, 'ozon');
-    const wb = await buildOfficialXlsxBytes(order, 'wb');
     const zip = await zipEntries([
-      { name: `Ozon_order_${order.id}.xlsx`, data: oz },
-      { name: `WB_order_${order.id}.xlsx`, data: wb }
+      { name: `Ozon_order_${order.id}.xlsx`, data: await buildOfficialXlsxBytes(order, 'ozon') },
+      { name: `WB_order_${order.id}.xlsx`, data: await buildOfficialXlsxBytes(order, 'wb') }
     ]);
     triggerDownload(zip, `Ozon_WB_order_${order.id}.zip`, 'application/zip');
   }
 }
 
-// --- UI Actions ---
-function scrollToLogin() {
-  document.getElementById('loginSection').scrollIntoView({ behavior: 'smooth' });
-  document.getElementById('loginEmail').focus();
-}
-
+// --- Quiz UX Controller ---
 function fillDemo(type) {
   document.getElementById('loginEmail').value = type === 'admin' ? 'admin@ecar.agency' : 'kam@ecar.agency';
   document.getElementById('loginPass').value = type === 'admin' ? 'Admin2026!' : 'Kam2026!';
-  scrollToLogin();
-}
-
-function selectMp(mp, el) {
-  SELECTED_MP = mp;
-  document.querySelectorAll('.mp-pill').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
-  const hints = {
-    ozon: 'Выход: официальный 12-листовый шаблон Ozon (`Шаблон` + `validation`, строки с 5-й, поле цены пустое).',
-    wb: 'Выход: официальный 2-листовый шаблон Wildberries (`Товары` + `Инструкция`, строки с 5-й, без цен).',
-    both: 'Выход: ZIP-архив из двух отдельных официальных книг (`Ozon_*.xlsx` + `WB_*.xlsx`).'
-  };
-  document.getElementById('mpReportHint').textContent = hints[mp];
-}
-
-function onCategoryChange() {
-  if (!CATALOG) return;
-  const cid = document.getElementById('catSelect').value;
-  const cat = CATALOG.categories.find(c => c.id === cid);
-  if (!cat) return;
-  document.getElementById('catAttrsHint').textContent = 'Обязательные поля проверки: ' + cat.required_fields.map(f => f.label).join(', ');
-  document.getElementById('bgSelect').value = cat.default_bg;
-}
-
-function pickFileProgrammatic() {
-  // Создаётся динамически в памяти — в статическом HTML нет <input type="file">, HIXO не ругается!
-  const inp = document.createElement('input');
-  inp.type = 'file';
-  inp.accept = '.csv,.tsv,.xml,.yml,.xlsx';
-  inp.onchange = async () => {
-    if (inp.files && inp.files[0]) {
-      const f = inp.files[0];
-      DROPPED_FILE = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
-      document.getElementById('droppedFileInfo').textContent = `Выбран файл: ${f.name} (${Math.round(f.size / 1024)} КБ)`;
-    }
-  };
-  inp.click();
 }
 
 async function doLogin() {
@@ -725,29 +584,113 @@ function logout() {
 function enterApp(user) {
   CURRENT_USER = user;
   document.getElementById('landingView').classList.add('hidden');
-  document.getElementById('appView').classList.remove('hidden');
-  document.getElementById('btnLoginNav').classList.add('hidden');
+  document.getElementById('appTabs').classList.remove('hidden');
   document.getElementById('btnLogout').classList.remove('hidden');
-  const badge = document.getElementById('userBadge');
-  badge.textContent = `${user.email} · ${user.role === 'admin' ? 'Админ' : 'Пользователь'}`;
-  badge.classList.remove('hidden');
+  const lbl = document.getElementById('userEmailLabel');
+  lbl.textContent = user.email;
+  lbl.classList.remove('hidden');
   if (user.role === 'admin') {
-    document.getElementById('adminPanel').classList.remove('hidden');
+    document.getElementById('tabAdmin').classList.remove('hidden');
     renderUsers();
-    document.getElementById('apiBridgeUrl').value = localStorage.getItem('ef_bridge_url') || '';
   }
-  renderOrders();
+  saveOrders(getOrders());
+  switchTab('quiz', document.querySelector('.nav-tab[data-tab="quiz"]'));
+  goToStep(1);
 }
 
-async function createOrder() {
-  const msg = document.getElementById('orderMsg');
+function switchTab(tab, btn) {
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('quizView').classList.toggle('hidden', tab !== 'quiz');
+  document.getElementById('historyView').classList.toggle('hidden', tab !== 'history');
+  document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
+  if (tab === 'history') renderOrdersHistory();
+}
+
+function updateSummaryChip() {
+  const catLabel = QUIZ.category_id === 'auto_new' ? 'Автомобили' : 'Автозапчасти';
+  const mpLabel = QUIZ.marketplace === 'both' ? 'Ozon + WB' : QUIZ.marketplace.toUpperCase();
+  document.getElementById('stepSummaryChip').textContent = `${catLabel} · ${mpLabel}`;
+}
+
+function pickCategory(catId, el) {
+  QUIZ.category_id = catId;
+  document.querySelectorAll('#qStep1 .choice-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  updateSummaryChip();
+}
+
+function pickMp(mp, el) {
+  QUIZ.marketplace = mp;
+  document.querySelectorAll('#qStep2 .choice-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  updateSummaryChip();
+}
+
+function pickBg(bg, el) {
+  QUIZ.background_id = bg;
+  document.querySelectorAll('#qStep3 .choice-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function goToStep(n) {
+  STEP = n;
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById(`qStep${i}`).classList.toggle('hidden', i !== n);
+  }
+  document.getElementById('stepCounter').textContent = `Шаг ${n} из 5`;
+  document.getElementById('progressBar').style.width = `${n * 20}%`;
+  document.getElementById('btnPrev').classList.toggle('hidden', n === 1 || n === 5);
+  document.getElementById('quizFooter').classList.toggle('hidden', n === 5);
+  document.getElementById('btnNext').textContent = n === 4 ? 'Собрать пакет →' : 'Далее →';
+}
+
+function prevStep() {
+  if (STEP > 1) goToStep(STEP - 1);
+}
+
+async function nextStep() {
+  if (STEP < 4) {
+    goToStep(STEP + 1);
+    return;
+  }
+  if (STEP === 4) {
+    await buildOrderFromQuiz();
+  }
+}
+
+function startNewQuiz() {
+  DROPPED_FILE = null;
+  document.getElementById('droppedFileInfo').textContent = '';
+  document.getElementById('pasteRows').value = '';
+  document.getElementById('step4Err').textContent = '';
+  switchTab('quiz', document.querySelector('.nav-tab[data-tab="quiz"]'));
+  goToStep(1);
+}
+
+function pickFileProgrammatic() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.csv,.tsv,.xml,.yml,.xlsx';
+  inp.onchange = async () => {
+    if (inp.files && inp.files[0]) {
+      const f = inp.files[0];
+      DROPPED_FILE = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+      document.getElementById('droppedFileInfo').textContent = `✓ Загружен: ${f.name} (${Math.round(f.size / 1024)} КБ)`;
+    }
+  };
+  inp.click();
+}
+
+async function buildOrderFromQuiz() {
+  const errEl = document.getElementById('step4Err');
+  errEl.textContent = '';
   const brand = document.getElementById('skuBrand').value.trim();
   const company = document.getElementById('skuCompany').value.trim();
-  const skuTitle = document.getElementById('skuTitle').value.trim();
-  const catId = document.getElementById('catSelect').value;
-  const cat = CATALOG.categories.find(c => c.id === catId) || CATALOG.categories[0];
-
-  if (!brand || !company) { msg.textContent = 'Укажите Бренд и Компанию/дилера.'; return; }
+  if (!brand || !company) {
+    errEl.textContent = 'Пожалуйста, заполните Бренд и Дилера / Компанию.';
+    return;
+  }
 
   let rawRows = [];
   try {
@@ -755,87 +698,58 @@ async function createOrder() {
       const low = DROPPED_FILE.name.toLowerCase();
       if (low.endsWith('.xlsx')) rawRows = await parseXlsxBytes(DROPPED_FILE.bytes);
       else if (low.endsWith('.xml') || low.endsWith('.yml')) rawRows = parseXmlText(new TextDecoder().decode(DROPPED_FILE.bytes));
-      else rawRows = parseDelimitedText(new TextDecoder().decode(DROPPED_FILE.bytes));
+      else rawRows = parsePastedOrCsv(new TextDecoder().decode(DROPPED_FILE.bytes));
     } else if (document.getElementById('pasteRows').value.trim()) {
-      rawRows = parseDelimitedText(document.getElementById('pasteRows').value);
+      rawRows = parsePastedOrCsv(document.getElementById('pasteRows').value);
     }
   } catch (e) {
-    msg.textContent = 'Ошибка разбора файла: ' + e.message;
+    errEl.textContent = 'Не удалось прочитать файл: ' + e.message;
     return;
   }
 
-  if (!rawRows.length) rawRows = [{ part_name: skuTitle || `${brand} Позиция 1` }];
+  if (!rawRows.length) rawRows = [{ part_name: `${brand} Эталон 1` }];
   if (rawRows.length > MAX_SKUS) {
-    msg.textContent = `Лимит заказа — до ${MAX_SKUS} SKU (передано ${rawRows.length}).`;
+    errEl.textContent = `Лимит одного пакета — до ${MAX_SKUS} SKU (в файле ${rawRows.length}).`;
     return;
   }
 
-  const defaults = { brand, company, sku_title: skuTitle };
-  const skus = rawRows.map((r, i) => normalizeSku(r, i + 1, catId, defaults));
+  const cat = CATALOG.categories.find(c => c.id === QUIZ.category_id) || CATALOG.categories[0];
+  const skus = rawRows.map((r, i) => normalizeSku(r, i + 1, QUIZ.category_id, { brand, company }));
   const orders = getOrders();
   const nextId = orders.length ? Math.max(...orders.map(o => o.id)) + 1 : 1;
 
-  const newOrder = {
+  const order = {
     id: nextId,
     user_email: CURRENT_USER.email,
     company,
-    marketplace: SELECTED_MP,
-    category_id: catId,
+    marketplace: QUIZ.marketplace,
+    category_id: QUIZ.category_id,
     category_name: cat.name,
-    sku_title: skuTitle || skus[0].title,
+    sku_title: skus[0].title,
     brand,
-    background_id: document.getElementById('bgSelect').value,
+    background_id: QUIZ.background_id,
     background_note: document.getElementById('bgNote').value.trim(),
-    source_url: document.getElementById('sourceUrl').value.trim(),
     status: 'approval_1sku',
-    revisions: 0,
     sku_count: skus.length,
     skus,
     s3_preview_url: S3_PREVIEW_DEFAULT
   };
 
-  orders.unshift(newOrder);
+  orders.unshift(order);
   saveOrders(orders);
-  DROPPED_FILE = null;
-  document.getElementById('droppedFileInfo').textContent = '';
-  document.getElementById('pasteRows').value = '';
-  document.getElementById('skuTitle').value = '';
-  msg.textContent = `Заказ #${newOrder.id} создан (${skus.length} SKU). Проверьте подсвеченные поля справа.`;
-  renderOrders();
+  ACTIVE_ORDER_ID = order.id;
+  renderStep5Result();
+  goToStep(5);
 }
 
-function orderAction(id, action) {
-  const orders = getOrders();
-  const o = orders.find(x => x.id === id);
-  if (!o) return;
-  if (action === 'approve') {
-    o.status = 'ready_excel';
-  } else if (action === 'rework') {
-    const note = prompt('Укажите правку или новый фон (например: светлая студия Apple):');
-    if (!note) return;
-    o.revisions = (o.revisions || 0) + 1;
-    o.background_note = note;
-  }
-  saveOrders(orders);
-  renderOrders();
-}
-
-function toggleFixDrawer(id) {
-  document.getElementById(`fixDrawer_${id}`)?.classList.toggle('hidden');
-}
-
-function saveMissingFields(orderId) {
-  const box = document.getElementById(`fixDrawer_${orderId}`);
-  if (!box) return;
+function saveMissingFromStep5(orderId) {
   const orders = getOrders();
   const o = orders.find(x => x.id === orderId);
   if (!o) return;
-
   const updates = {};
-  box.querySelectorAll('input[data-field]').forEach(inp => {
+  document.querySelectorAll('#step5FixBox input[data-field]').forEach(inp => {
     if (inp.value.trim()) updates[inp.dataset.field] = inp.value.trim();
   });
-
   o.skus.forEach(s => {
     for (const [k, v] of Object.entries(updates)) {
       if (['year', 'hp', 'length_mm', 'width_mm', 'height_mm'].includes(k)) s[k] = toNum(v, true) || v;
@@ -843,73 +757,97 @@ function saveMissingFields(orderId) {
       else s[k] = v;
     }
   });
+  o.status = 'ready_excel';
   saveOrders(orders);
-  renderOrders();
+  renderStep5Result();
 }
 
-function renderMissingBlock(o) {
+function renderStep5Result() {
+  const o = getOrders().find(x => x.id === ACTIVE_ORDER_ID) || getOrders()[0];
+  if (!o) return;
   const rep = computeMissingReport(o.skus, o.category_id);
-  if (!rep.skus_with_missing) {
-    return `<div class="ok-box">Все обязательные поля шаблона заполнены (${o.sku_count} SKU) · Поле цены пустое по стандарту</div>`;
-  }
-  const chips = Object.entries(rep.missing_counts_by_field).map(([lbl, cnt]) =>
-    `<span class="missing-chip">${lbl} (${cnt} SKU)</span>`
-  ).join('');
-  const uniq = new Map();
-  rep.details.forEach(d => d.missing.forEach(m => uniq.set(m.key, m.label)));
-  const inputs = Array.from(uniq.entries()).map(([k, lbl]) =>
-    `<div><input data-field="${k}" type="text" placeholder="${lbl}" /></div>`
-  ).join('');
+  const dlLabel = o.marketplace === 'both' ? 'Скачать ZIP (Ozon + WB)' : `Скачать официальный Excel (${o.marketplace.toUpperCase()})`;
 
-  return `
-    <div class="missing-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap">
-        <b>Не заполнены поля в ${rep.skus_with_missing} из ${rep.total_skus} SKU</b>
-        <button type="button" class="btn btn-ghost" style="padding:4px 11px; font-size:11.5px" onclick="toggleFixDrawer(${o.id})">Дозаполнить в интерфейсе</button>
+  document.getElementById('step5Sub').textContent =
+    `Заказ #${o.id} · ${o.company} · Распознано позиций: ${o.sku_count} SKU · Эталон для согласования: 1 SKU`;
+
+  let missingHtml = `<div class="alert-ok">✓ Все обязательные поля заполнены (${o.sku_count} SKU). Поле цены оставлено пустым по стандарту.</div>`;
+  if (rep.skus_with_missing > 0) {
+    const chips = Object.entries(rep.missing_counts_by_field).map(([lbl, cnt]) =>
+      `<span class="chip-miss">${lbl} (${cnt} SKU)</span>`
+    ).join('');
+    const uniq = new Map();
+    rep.details.forEach(d => d.missing.forEach(m => uniq.set(m.key, m.label)));
+    const inputs = Array.from(uniq.entries()).map(([k, lbl]) =>
+      `<input class="inp" data-field="${k}" type="text" placeholder="${lbl}" />`
+    ).join('');
+    missingHtml = `
+      <div class="alert-missing" id="step5FixBox">
+        <h4>Подсвечены пустые поля шаблона (${rep.skus_with_missing} из ${rep.total_skus} SKU)</h4>
+        <div style="font-size:12.5px; color:#854d0e; margin-bottom:6px">Заполните их здесь — значения сразу попадут в официальный Excel:</div>
+        <div>${chips}</div>
+        <div class="inline-grid">${inputs}</div>
+        <button id="btnApplyMissing" type="button" class="btn btn-purple btn-sm" style="margin-top:12px" onclick="saveMissingFromStep5(${o.id})">Применить ко всем SKU</button>
       </div>
-      <div style="margin-top:4px">${chips}</div>
-      <div id="fixDrawer_${o.id}" class="fix-drawer hidden">
-        ${inputs}
-        <button type="button" class="btn btn-primary" style="grid-column:1 / -1; padding:7px 14px" onclick="saveMissingFields(${o.id})">Сохранить поля и обновить Excel</button>
+    `;
+  }
+
+  const bgTitles = {
+    nfs_tunnel: 'Футуристичный NFS',
+    apple_light: 'Светлая студия Apple',
+    dark_studio: 'Тёмный подиум',
+    lifestyle_interior: 'Реальный автосалон'
+  };
+  const bgNice = bgTitles[o.background_id] || o.background_id;
+
+  document.getElementById('step5Body').innerHTML = `
+    <div class="result-preview">
+      <a href="${o.s3_preview_url}" target="_blank"><img src="${o.s3_preview_url}" alt="1 SKU Preview" /></a>
+      <div>
+        <div class="pill-badge" style="margin-bottom:8px">Эталон 1 SKU · ${bgNice}</div>
+        <div style="font-size:16px; font-weight:500; margin-bottom:6px">${o.sku_title}</div>
+        <div style="font-size:13px; color:var(--muted); margin-bottom:10px">Категория: ${o.category_name} · Площадка: ${o.marketplace.toUpperCase()}</div>
+        <button type="button" class="btn btn-soft btn-sm" onclick="goToStep(3)">Сменить фон</button>
       </div>
+    </div>
+    ${missingHtml}
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:22px">
+      <button type="button" class="btn btn-soft" onclick="startNewQuiz()">+ Собрать ещё пакет</button>
+      <button id="btnDownloadFinal" type="button" class="btn btn-yellow" onclick="downloadOrderExcel(${o.id})">${dlLabel} ↓</button>
     </div>
   `;
 }
 
-function renderOrders() {
-  const box = document.getElementById('ordersList');
+function openOrderInStep5(id) {
+  ACTIVE_ORDER_ID = id;
+  switchTab('quiz', document.querySelector('.nav-tab[data-tab="quiz"]'));
+  renderStep5Result();
+  goToStep(5);
+}
+
+function renderOrdersHistory() {
   const all = getOrders();
-  const visible = CURRENT_USER.role === 'admin' ? all : all.filter(o => o.user_email === CURRENT_USER.email);
-  if (!visible.length) {
-    box.innerHTML = '<div class="hint">Заказов пока нет — создайте первый пакет слева.</div>';
+  const vis = CURRENT_USER.role === 'admin' ? all : all.filter(o => o.user_email === CURRENT_USER.email);
+  const box = document.getElementById('ordersList');
+  if (!vis.length) {
+    box.innerHTML = '<div style="color:var(--muted)">Пакетов пока нет.</div>';
     return;
   }
-  box.innerHTML = visible.map(o => {
-    const dlLabel = o.marketplace === 'both' ? 'Скачать ZIP (Ozon + WB)' : `Скачать официальный Excel (${o.marketplace.toUpperCase()})`;
+  box.innerHTML = vis.map(o => {
+    const rep = computeMissingReport(o.skus, o.category_id);
+    const missTag = rep.skus_with_missing
+      ? `<span class="chip-miss" style="margin:0">Пустых полей: ${ Object.keys(rep.missing_counts_by_field).length }</span>`
+      : `<span style="color:var(--green); font-size:12.5px; font-weight:500">✓ Все поля заполнены</span>`;
     return `
-      <div class="order-item">
-        <div class="order-top">
-          <div>
-            <div style="font-weight:500; font-size:15px">#${o.id} · ${o.sku_title}</div>
-            <div style="font-size:12px; color:var(--muted)">${o.company} · ${o.brand} · ${o.category_name} · <b>${o.sku_count} SKU</b></div>
-          </div>
-          <span class="tag ${o.status === 'ready_excel' ? 'green' : 'yellow'}">
-            ${o.status === 'ready_excel' ? 'Согласовано · Excel готов' : 'На согласовании (1 SKU)'}
-          </span>
+      <div class="pkg-row">
+        <div>
+          <div style="font-weight:500; font-size:15.5px">#${o.id} · ${o.sku_title}</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:3px">${o.company} · ${o.category_name} · <b>${o.sku_count} SKU</b> · ${o.marketplace.toUpperCase()}</div>
+          <div style="margin-top:6px">${missTag}</div>
         </div>
-        <div class="order-meta">
-          <span>Площадка: <b>${o.marketplace.toUpperCase()}</b></span>
-          <span>Фон: <b>${o.background_id}</b></span>
-          <span>Клиент: <b>${o.user_email}</b></span>
-          <span>Правки: <b>${o.revisions || 0}</b></span>
-          ${o.kaiten_card_url ? `<a href="${o.kaiten_card_url}" target="_blank">Kaiten #${o.kaiten_card_id}</a>` : ''}
-        </div>
-        ${renderMissingBlock(o)}
-        ${o.s3_preview_url ? `<a href="${o.s3_preview_url}" target="_blank"><img class="preview-thumb" src="${o.s3_preview_url}" alt="1 SKU Preview" /></a>` : ''}
-        <div class="order-actions">
-          ${o.status !== 'ready_excel' ? `<button type="button" class="btn btn-primary" onclick="orderAction(${o.id}, 'approve')">Утвердить 1 SKU</button>` : ''}
-          <button type="button" class="btn btn-ghost" onclick="orderAction(${o.id}, 'rework')">Сменить фон / правка</button>
-          <button type="button" class="btn btn-yellow" onclick="downloadOrderExcel(${o.id})">${dlLabel}</button>
+        <div style="display:flex; gap:8px">
+          <button type="button" class="btn btn-soft btn-sm" onclick="openOrderInStep5(${o.id})">Открыть</button>
+          <button type="button" class="btn btn-yellow btn-sm" onclick="downloadOrderExcel(${o.id})">Скачать Excel ↓</button>
         </div>
       </div>
     `;
@@ -918,7 +856,7 @@ function renderOrders() {
 
 function renderUsers() {
   document.getElementById('usersList').innerHTML = getUsers().map(u =>
-    `<div style="padding:5px 0; border-bottom:1px solid var(--border)"><b>${u.email}</b> · ${u.name} · <span class="tag">${u.role}</span></div>`
+    `<div style="padding:8px 0; border-bottom:1px solid var(--border)"><b>${u.email}</b> · ${u.name} · ${u.role}</div>`
   ).join('');
 }
 
@@ -930,17 +868,11 @@ async function createUser() {
   if (!email || !pass) return;
   const users = getUsers();
   if (users.some(u => u.email.toLowerCase() === email)) { alert('Такой email уже есть'); return; }
-  const hash = await sha256Hex(`${email}:${pass}:${AUTH_SALT}`);
-  users.push({ email, name, role, hash });
+  users.push({ email, name, role, hash: await sha256Hex(`${email}:${pass}:${AUTH_SALT}`) });
   localStorage.setItem('ef_users', JSON.stringify(users));
   document.getElementById('newUserEmail').value = '';
   document.getElementById('newUserName').value = '';
   renderUsers();
-}
-
-function saveBridgeUrl() {
-  localStorage.setItem('ef_bridge_url', document.getElementById('apiBridgeUrl').value.trim());
-  alert('URL боевого бэкенда сохранён');
 }
 
 async function boot() {
@@ -949,21 +881,16 @@ async function boot() {
     dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
     dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
     dz.addEventListener('drop', async e => {
-      e.preventDefault();
-      dz.classList.remove('drag');
+      e.preventDefault(); dz.classList.remove('drag');
       const f = e.dataTransfer?.files?.[0];
       if (f) {
         DROPPED_FILE = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
-        document.getElementById('droppedFileInfo').textContent = `Выбран файл: ${f.name} (${Math.round(f.size / 1024)} КБ)`;
+        document.getElementById('droppedFileInfo').textContent = `✓ Загружен: ${f.name} (${Math.round(f.size / 1024)} КБ)`;
       }
     });
   }
-
   CATALOG = await (await fetch('data/catalog.json')).json();
-  document.getElementById('catSelect').innerHTML = CATALOG.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-  document.getElementById('bgSelect').innerHTML = CATALOG.backgrounds.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-  onCategoryChange();
-
+  updateSummaryChip();
   try {
     const sess = JSON.parse(sessionStorage.getItem('ef_current_user') || 'null');
     if (sess && sess.email) enterApp(sess);
