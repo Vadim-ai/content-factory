@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ecar.factory — AI Content Factory (Автомобили и Автозапчасти)</title>
+  <style>
+    :root {
+      --bg: #fafafd;
+      --surface: #ffffff;
+      --border: #e7e5f2;
+      --text: #14111f;
+      --muted: #645f7a;
+      --purple: #6d28d9;
+      --purple-dark: #4c1d95;
+      --purple-soft: #f3eeff;
+      --yellow: #facc15;
+      --yellow-soft: #fef9c3;
+      --amber-border: #fde047;
+      --green: #16a34a;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 300;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    a { color: var(--purple); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(18px);
+      background: rgba(250, 250, 253, 0.86);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 19px; font-weight: 500; letter-spacing: -0.02em; color: var(--text);
+    }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--purple) 0%, var(--purple-dark) 100%);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--yellow); font-weight: 700; font-size: 14px;
+    }
+    .brand span.ext { color: var(--purple); font-weight: 400; }
+    .nav-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 999px;
+      padding: 9px 18px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all .15s ease;
+    }
+    .btn-primary { background: var(--purple); color: #fff; }
+    .btn-primary:hover { background: var(--purple-dark); }
+    .btn-yellow { background: var(--yellow); color: #1b1429; font-weight: 600; }
+    .btn-yellow:hover { filter: brightness(0.96); }
+    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--purple); color: var(--purple); }
+
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 36px 24px 72px; }
+    .hero {
+      text-align: center;
+      padding: 46px 20px 38px;
+      background: radial-gradient(80% 70% at 50% 0%, rgba(109,40,217,.10) 0%, rgba(250,204,21,.09) 55%, rgba(250,250,253,0) 100%);
+      border-radius: 28px;
+      margin-bottom: 32px;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--purple-soft); color: var(--purple-dark);
+      padding: 5px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; margin-bottom: 18px;
+    }
+    .eyebrow .y { background: var(--yellow); color: #1b1429; padding: 1px 7px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 50px);
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 16px;
+    }
+    .hero h1 b { font-weight: 600; color: var(--purple); }
+    .hero p { max-width: 680px; margin: 0 auto 26px; font-size: 15.5px; color: var(--muted); font-weight: 300; }
+
+    .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 4px 20px rgba(20, 17, 31, 0.03);
+    }
+    .card h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; letter-spacing: -0.01em; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 500;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--purple-soft); color: var(--purple-dark);
+    }
+    .tag.yellow { background: var(--yellow-soft); color: #854d0e; }
+    .tag.green { background: #dcfce7; color: #166534; }
+
+    .auth-box { max-width: 430px; margin: 0 auto; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; padding: 10px 13px; border-radius: 11px;
+      border: 1px solid var(--border); background: #fff;
+      font-family: inherit; font-size: 13.5px; color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(109,40,217,.10); }
+    .two-col { display: grid; grid-template-columns: 1fr 1.4fr; gap: 22px; align-items: start; }
+    @media (max-width: 920px) { .two-col { grid-template-columns: 1fr; } }
+    .mp-pills { display: flex; gap: 8px; margin-top: 4px; }
+    .mp-pill {
+      flex: 1; text-align: center; padding: 9px; border-radius: 11px;
+      border: 1px solid var(--border); background: #fff;
+      cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    .mp-pill.active { border-color: var(--purple); background: var(--purple-soft); color: var(--purple-dark); }
+    .dropzone {
+      border: 1.5px dashed #c4b5fd;
+      background: #faf7ff;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--purple-dark);
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .dropzone.drag { background: var(--purple-soft); border-color: var(--purple); }
+    .order-item {
+      border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      margin-bottom: 14px; background: #fff;
+    }
+    .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+    .order-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .order-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .preview-thumb {
+      width: 100%; max-height: 195px; object-fit: cover; border-radius: 10px;
+      border: 1px solid var(--border); margin: 8px 0 12px;
+    }
+    .missing-box {
+      background: #fffbeb;
+      border: 1px solid var(--amber-border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin: 8px 0 12px;
+      font-size: 12.5px;
+    }
+    .missing-box b { color: #854d0e; font-weight: 600; }
+    .missing-chip {
+      display: inline-block;
+      background: #fef08a;
+      color: #713f12;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      margin: 4px 5px 0 0;
+    }
+    .ok-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin: 8px 0 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .fix-drawer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #fde047;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .err { color: #dc2626; font-size: 12.5px; margin-top: 8px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="brand">
+      <span class="brand-dot">E</span>
+      <span>Ecar<span class="ext">.factory</span></span>
+    </div>
+    <div class="nav-right">
+      <span id="userBadge" class="tag hidden"></span>
+      <button id="btnLoginNav" type="button" class="btn btn-primary" onclick="scrollToLogin()">Войти</button>
+      <button id="btnLogout" type="button" class="btn btn-ghost hidden" onclick="logout()">Выйти</button>
+    </div>
+  </nav>
+
+  <!-- PUBLIC LANDING -->
+  <main id="landingView" class="wrap">
+    <section class="hero">
+      <div class="eyebrow"><span class="y">Enterprise v2</span> Автомобили и Автозапчасти · До 100 SKU · Ozon &amp; WB</div>
+      <h1>AI-конвейер карточек <b>Ecar.factory</b>.<br>1 SKU на согласование — официальный Excel на выходе.</h1>
+      <p>Загружайте прайс или фид до 100 SKU, меняйте фон карточек, проверяйте пустые обязательные поля прямо в интерфейсе и скачивайте официальные многолистовые шаблоны Ozon и WB.</p>
+      <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" onclick="scrollToLogin()">Войти в кабинет</button>
+        <button type="button" class="btn btn-yellow" onclick="fillDemo('user')">Демо: Менеджер</button>
+        <button type="button" class="btn btn-ghost" onclick="fillDemo('admin')">Демо: Админ</button>
+      </div>
+    </section>
+
+    <section class="grid3">
+      <div class="card">
+        <span class="tag">Авто и запчасти · до 100 SKU</span>
+        <h3 style="margin-top:10px">Официальные шаблоны Ozon и WB</h3>
+        <p>Заполняет оригинальный 12-листовый шаблон Ozon (`Шаблон` + `validation`) и 2-листовый шаблон WB (`Товары`) с пустым полем цены.</p>
+      </div>
+      <div class="card">
+        <span class="tag yellow">Подсветка пустых полей</span>
+        <h3 style="margin-top:10px">Контроль данных прямо в UI</h3>
+        <p>Если в прайсе нет веса, габаритов, OEM-артикула или мощности — сервис подсветит их жёлтыми чипами и даст дозаполнить в 1 клик.</p>
+      </div>
+      <div class="card">
+        <span class="tag green">1 SKU эталон + Kaiten + S3</span>
+        <h3 style="margin-top:10px">Быстрое согласование</h3>
+        <p>Компактный пакет на 1 эталонный SKU, смена фона в любой момент и мгновенное скачивание готовой таблицы прямо с сайта.</p>
+      </div>
+    </section>
+
+    <section id="loginSection" class="card auth-box">
+      <h3 style="font-size:18px; margin-bottom:4px">Вход в Ecar.factory</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:10px">Доступ по корпоративному Email и паролю (Админ / Пользователь)</p>
+      <div>
+        <label>Email</label>
+        <input id="loginEmail" type="email" placeholder="name@company.ru" />
+        <label>Пароль</label>
+        <input id="loginPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+        <div id="loginErr" class="err"></div>
+        <button id="btnSubmitLogin" type="button" class="btn btn-primary" style="width:100%; margin-top:16px" onclick="doLogin()">Войти в сервис</button>
+      </div>
+      <div class="hint">Демо-вход: <b>admin@ecar.agency</b> / Admin2026! · <b>kam@ecar.agency</b> / Kam2026!</div>
+    </section>
+  </main>
+
+  <!-- AUTHENTICATED WORKSPACE -->
+  <main id="appView" class="wrap hidden">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px; flex-wrap:wrap; gap:12px">
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px"><span class="y">v2 Engine</span> Официальные шаблоны МП · Цены пустые · До 100 SKU</div>
+        <h1 style="font-size:28px; font-weight:300; letter-spacing:-0.02em">Кабинет <b>Ecar.factory</b></h1>
+      </div>
+      <button type="button" class="btn btn-ghost" onclick="renderOrders()">Обновить</button>
+    </div>
+
+    <div class="two-col">
+      <!-- LEFT: CREATE ORDER -->
+      <div class="card">
+        <h3 style="margin-bottom:2px">Новый заказ (до 100 SKU)</h3>
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px">Сначала собирается 1 эталонный SKU, затем официальный Excel под площадку</p>
+
+        <label>1. Площадка выгрузки</label>
+        <div class="mp-pills">
+          <div class="mp-pill active" data-mp="ozon" onclick="selectMp('ozon', this)">Ozon</div>
+          <div class="mp-pill" data-mp="wb" onclick="selectMp('wb', this)">Wildberries</div>
+          <div class="mp-pill" data-mp="both" onclick="selectMp('both', this)">Ozon + WB (ZIP)</div>
+        </div>
+        <div id="mpReportHint" class="hint">Выход: официальный 12-листовый шаблон Ozon (поле цены пустое).</div>
+
+        <label>2. Категория</label>
+        <select id="catSelect" onchange="onCategoryChange()"></select>
+        <div id="catAttrsHint" class="hint"></div>
+
+        <label>3. Ассортимент до 100 SKU (перетащите .csv/.xml/.xlsx сюда или вставьте строки из Excel)</label>
+        <div id="dropzone" class="dropzone" onclick="pickFileProgrammatic()">
+          Перетащите файл прайса/фида сюда или нажмите для выбора (.csv, .xml, .xlsx)
+          <div id="droppedFileInfo" style="font-weight:600; margin-top:4px"></div>
+        </div>
+        <textarea id="pasteRows" rows="3" placeholder="Либо скопируйте строки прямо из Excel / CSV и вставьте сюда (первая строка — заголовки: Артикул;Бренд;Модель;Комплектация;Год;Цвет)" style="margin-top:8px"></textarea>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+          <div>
+            <label>Бренд *</label>
+            <input id="skuBrand" type="text" placeholder="KGM / TENET / Bosch" />
+          </div>
+          <div>
+            <label>Компания / дилер *</label>
+            <input id="skuCompany" type="text" placeholder="Delivery Car" />
+          </div>
+        </div>
+
+        <label>Модель / наименование 1 SKU (если без таблицы)</label>
+        <input id="skuTitle" type="text" placeholder="Например: KGM Torres 1.5T 4WD (163 л.с.) или Фильтр 04E115561H" />
+
+        <label>4. Фон карточек (Модуль Дизайн)</label>
+        <select id="bgSelect"></select>
+        <input id="bgNote" type="text" placeholder="Пожелание к фону (необязательно)" style="margin-top:6px" />
+
+        <label>Ссылка на сайт дилера / фид</label>
+        <input id="sourceUrl" type="url" placeholder="https://..." />
+
+        <button id="btnCreateOrder" type="button" class="btn btn-yellow" style="width:100%; margin-top:16px" onclick="createOrder()">Собрать эталон 1 SKU и проверить поля</button>
+        <div id="orderMsg" class="hint"></div>
+      </div>
+
+      <!-- RIGHT: ORDERS & ADMIN -->
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <h3 style="margin-bottom:12px">Заказы, подсветка пустых полей и скачивание Excel</h3>
+          <div id="ordersList">Загрузка…</div>
+        </div>
+
+        <div id="adminPanel" class="card hidden">
+          <h3 style="margin-bottom:6px">Панель администратора</h3>
+          <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px">Добавление пользователей и подключение API-моста к боевому серверу Kaiten/AI</p>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px">
+            <input id="newUserEmail" type="email" placeholder="client@company.ru" />
+            <input id="newUserName" type="text" placeholder="Имя / Компания" />
+            <input id="newUserPass" type="text" placeholder="Пароль" value="Ecar2026!" />
+            <select id="newUserRole">
+              <option value="user">Пользователь</option>
+              <option value="admin">Администратор</option>
+            </select>
+            <button type="button" class="btn btn-primary" style="grid-column:1 / -1" onclick="createUser()">Добавить пользователя</button>
+          </div>
+          <div id="usersList" style="font-size:12.5px; color:var(--muted); margin-bottom:14px"></div>
+
+          <label>Опционально: URL боевого бэкенда (туннель к офисной станции для Kaiten / AI)</label>
+          <div style="display:flex; gap:8px">
+            <input id="apiBridgeUrl" type="url" placeholder="https://api.ecar.factory" />
+            <button type="button" class="btn btn-ghost" onclick="saveBridgeUrl()">Сохранить</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
