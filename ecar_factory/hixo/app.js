@@ -10,7 +10,51 @@ const DEFAULT_USERS = [
 ];
 const S3_PREVIEW_DEFAULT = 'https://storage.yandexcloud.net/ecar-content/Delivery-Car_KGM_v2/contact_sheet_v2_NFS_8slides.jpg';
 
-let CATALOG = null;
+// Безопасное хранилище с авто-фоллбэком в память (не падает в sandboxed iframe / HIXO preview / инкогнито!)
+const MEM_STORE = {};
+const safeLocal = {
+  get(k) { try { return window.localStorage.getItem(k); } catch (e) { return MEM_STORE['L_' + k] ?? null; } },
+  set(k, v) { MEM_STORE['L_' + k] = String(v); try { window.localStorage.setItem(k, String(v)); } catch (e) {} }
+};
+const safeSession = {
+  get(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return MEM_STORE['S_' + k] ?? null; } },
+  set(k, v) { MEM_STORE['S_' + k] = String(v); try { window.sessionStorage.setItem(k, String(v)); } catch (e) {} },
+  remove(k) { delete MEM_STORE['S_' + k]; try { window.sessionStorage.removeItem(k); } catch (e) {} }
+};
+
+// Встроенный каталог (гарантирует работу даже если fetch('data/catalog.json') недоступен в предпросмотре)
+const FALLBACK_CATALOG = {
+  categories: [
+    {
+      id: 'auto_new', name: 'Автомобили новые', ozon_type_id: 970709172, wb_subject: 'Автомобили новые', default_bg: 'nfs_tunnel',
+      required_fields: [
+        { key: 'brand', label: 'Бренд' }, { key: 'model', label: 'Модель' }, { key: 'trim', label: 'Комплектация' },
+        { key: 'year', label: 'Год выпуска' }, { key: 'color', label: 'Цвет кузова' }, { key: 'engine', label: 'Тип двигателя' },
+        { key: 'volume_l', label: 'Объём двигателя, л' }, { key: 'hp', label: 'Мощность, л.с.' }, { key: 'kpp', label: 'КПП' },
+        { key: 'drive', label: 'Привод' }, { key: 'body', label: 'Тип кузова' }, { key: 'weight_kg', label: 'Вес автомобиля, кг' },
+        { key: 'length_mm', label: 'Длина, мм' }, { key: 'width_mm', label: 'Ширина, мм' }, { key: 'height_mm', label: 'Высота, мм' }
+      ]
+    },
+    {
+      id: 'auto_parts', name: 'Автозапчасти и автотовары', ozon_type_id: 91500, wb_subject: 'Автозапчасти', default_bg: 'dark_studio',
+      required_fields: [
+        { key: 'brand', label: 'Бренд' }, { key: 'part_name', label: 'Наименование детали' },
+        { key: 'oem_number', label: 'Партномер / Артикул OEM' }, { key: 'compatibility', label: 'Совместимость (марка / модель авто)' },
+        { key: 'country', label: 'Страна-изготовитель' }, { key: 'weight_kg', label: 'Вес с упаковкой, кг' },
+        { key: 'length_mm', label: 'Длина упаковки, мм' }, { key: 'width_mm', label: 'Ширина упаковки, мм' }, { key: 'height_mm', label: 'Высота упаковки, мм' }
+      ]
+    }
+  ],
+  backgrounds: [
+    { id: 'nfs_tunnel', name: 'Футуристичный NFS' },
+    { id: 'apple_light', name: 'Светлая студия Apple' },
+    { id: 'dark_studio', name: 'Тёмный подиум' },
+    { id: 'lifestyle_interior', name: 'Реальный автосалон' }
+  ],
+  template_maps: {}
+};
+
+let CATALOG = FALLBACK_CATALOG;
 let CURRENT_USER = null;
 let STEP = 1;
 let QUIZ = { category_id: 'auto_new', marketplace: 'ozon', background_id: 'nfs_tunnel' };
@@ -203,16 +247,16 @@ async function sha256Hex(str) {
 
 function getUsers() {
   try {
-    const saved = JSON.parse(localStorage.getItem('ef_users') || 'null');
+    const saved = JSON.parse(safeLocal.get('ef_users') || 'null');
     if (Array.isArray(saved) && saved.length) return saved;
   } catch (e) {}
-  localStorage.setItem('ef_users', JSON.stringify(DEFAULT_USERS));
+  safeLocal.set('ef_users', JSON.stringify(DEFAULT_USERS));
   return DEFAULT_USERS;
 }
 
 function getOrders() {
   try {
-    const saved = JSON.parse(localStorage.getItem('ef_orders') || 'null');
+    const saved = JSON.parse(safeLocal.get('ef_orders') || 'null');
     if (Array.isArray(saved)) return saved;
   } catch (e) {}
   const seedSku = normalizeSku({
@@ -234,12 +278,12 @@ function getOrders() {
     skus: [seedSku],
     s3_preview_url: S3_PREVIEW_DEFAULT
   }];
-  localStorage.setItem('ef_orders', JSON.stringify(seed));
+  safeLocal.set('ef_orders', JSON.stringify(seed));
   return seed;
 }
 
 function saveOrders(list) {
-  localStorage.setItem('ef_orders', JSON.stringify(list));
+  safeLocal.set('ef_orders', JSON.stringify(list));
   const cnt = document.getElementById('ordersCount');
   if (cnt && CURRENT_USER) {
     const vis = CURRENT_USER.role === 'admin' ? list : list.filter(o => o.user_email === CURRENT_USER.email);
@@ -566,19 +610,30 @@ function fillDemo(type) {
 async function doLogin() {
   const errEl = document.getElementById('loginErr');
   errEl.textContent = '';
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-  const pass = document.getElementById('loginPass').value;
-  if (!email || !pass) { errEl.textContent = 'Введите Email и пароль'; return; }
-  const h = await sha256Hex(`${email}:${pass}:${AUTH_SALT}`);
-  const found = getUsers().find(u => u.email.toLowerCase() === email && u.hash === h);
-  if (!found) { errEl.textContent = 'Неверный email или пароль'; return; }
-  sessionStorage.setItem('ef_current_user', JSON.stringify(found));
-  enterApp(found);
+  try {
+    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const pass = document.getElementById('loginPass').value;
+    if (!email || !pass) { errEl.textContent = 'Введите Email и пароль'; return; }
+    const h = await sha256Hex(`${email}:${pass}:${AUTH_SALT}`);
+    const found = getUsers().find(u => u.email.toLowerCase() === email && u.hash === h);
+    if (!found) { errEl.textContent = 'Неверный email или пароль'; return; }
+    safeSession.set('ef_current_user', JSON.stringify(found));
+    enterApp(found);
+  } catch (err) {
+    errEl.textContent = 'Ошибка входа: ' + (err?.message || err);
+  }
 }
 
 function logout() {
-  sessionStorage.removeItem('ef_current_user');
-  location.reload();
+  safeSession.remove('ef_current_user');
+  CURRENT_USER = null;
+  document.getElementById('appTabs').classList.add('hidden');
+  document.getElementById('btnLogout').classList.add('hidden');
+  document.getElementById('userEmailLabel').classList.add('hidden');
+  document.getElementById('quizView').classList.add('hidden');
+  document.getElementById('historyView').classList.add('hidden');
+  document.getElementById('adminView').classList.add('hidden');
+  document.getElementById('landingView').classList.remove('hidden');
 }
 
 function enterApp(user) {
@@ -869,7 +924,7 @@ async function createUser() {
   const users = getUsers();
   if (users.some(u => u.email.toLowerCase() === email)) { alert('Такой email уже есть'); return; }
   users.push({ email, name, role, hash: await sha256Hex(`${email}:${pass}:${AUTH_SALT}`) });
-  localStorage.setItem('ef_users', JSON.stringify(users));
+  safeLocal.set('ef_users', JSON.stringify(users));
   document.getElementById('newUserEmail').value = '';
   document.getElementById('newUserName').value = '';
   renderUsers();
@@ -889,10 +944,16 @@ async function boot() {
       }
     });
   }
-  CATALOG = await (await fetch('data/catalog.json')).json();
+  try {
+    const resp = await fetch('./data/catalog.json');
+    if (resp.ok) {
+      const loaded = await resp.json();
+      if (loaded && Array.isArray(loaded.categories)) CATALOG = loaded;
+    }
+  } catch (e) {}
   updateSummaryChip();
   try {
-    const sess = JSON.parse(sessionStorage.getItem('ef_current_user') || 'null');
+    const sess = JSON.parse(safeSession.get('ef_current_user') || 'null');
     if (sess && sess.email) enterApp(sess);
   } catch (e) {}
 }
