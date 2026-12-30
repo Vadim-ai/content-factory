@@ -951,11 +951,10 @@ async function boot() {
       if (loaded && Array.isArray(loaded.categories)) CATALOG = loaded;
     }
   } catch (e) {}
+  CURRENT_USER = { email: 'team@ecar.agency', name: 'Ecar.agency', role: 'admin' };
+  saveOrders(getOrders());
   updateSummaryChip();
-  try {
-    const sess = JSON.parse(safeSession.get('ef_current_user') || 'null');
-    if (sess && sess.email) enterApp(sess);
-  } catch (e) {}
+  goToStep(1);
 }
 
 boot();

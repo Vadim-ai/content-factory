@@ -334,44 +334,18 @@
       <div>Ecar<span>.factory</span></div>
     </div>
 
-    <div id="appTabs" class="nav-tabs hidden">
+    <div id="appTabs" class="nav-tabs">
       <button type="button" class="nav-tab active" data-tab="quiz" onclick="switchTab('quiz', this)">Новый пакет</button>
-      <button type="button" class="nav-tab" data-tab="history" onclick="switchTab('history', this)">Мои пакеты (<span id="ordersCount">0</span>)</button>
-      <button id="tabAdmin" type="button" class="nav-tab hidden" data-tab="admin" onclick="switchTab('admin', this)">Админ</button>
+      <button type="button" class="nav-tab" data-tab="history" onclick="switchTab('history', this)">Мои пакеты (<span id="ordersCount">1</span>)</button>
     </div>
 
     <div class="nav-user">
-      <span id="userEmailLabel" class="hidden"></span>
-      <button id="btnLogout" type="button" class="btn btn-soft btn-sm hidden" onclick="logout()">Выйти</button>
+      <span class="pill-badge" style="margin:0"><b>Ecar.agency</b> Без авторизации</span>
     </div>
   </header>
 
-  <!-- 1. LANDING + CLEAN LOGIN -->
-  <main id="landingView" class="stage">
-    <div class="landing-card">
-      <div class="pill-badge"><b>Ecar.agency</b> Конвейер карточек Ozon и Wildberries</div>
-      <h1 class="hero-title">Контент и таблицы МП<br>за <strong>5 простых шагов</strong>.</h1>
-      <p class="hero-sub">Выберите категорию, сцену и загрузите прайс до 100 SKU — сервис подсветит пустые поля и отдаст готовый официальный Excel.</p>
-
-      <div class="login-sheet">
-        <h3>Вход в сервис</h3>
-        <p>Выберите демо-роль в 1 клик или введите свой доступ</p>
-        <div class="demo-chips">
-          <div class="demo-chip" onclick="fillDemo('user')">Менеджер (KAM)</div>
-          <div class="demo-chip" onclick="fillDemo('admin')">Администратор</div>
-        </div>
-        <label class="field-label" style="margin-top:0">Корпоративный Email</label>
-        <input id="loginEmail" class="inp" type="email" placeholder="name@ecar.agency" />
-        <label class="field-label">Пароль</label>
-        <input id="loginPass" class="inp" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
-        <div id="loginErr" class="err"></div>
-        <button id="btnSubmitLogin" type="button" class="btn btn-purple" style="width:100%; margin-top:18px" onclick="doLogin()">Продолжить →</button>
-      </div>
-    </div>
-  </main>
-
-  <!-- 2. GUIDED 5-STEP QUIZ -->
-  <main id="quizView" class="stage hidden">
+  <!-- 1. GUIDED 5-STEP QUIZ (opens immediately, no login gate) -->
+  <main id="quizView" class="stage">
     <div class="quiz-shell">
       <div class="progress-top">
         <span id="stepCounter">Шаг 1 из 5</span>
